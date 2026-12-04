@@ -450,6 +450,10 @@ impl Sources {
             401 => Err(LookupError::permanent(format!(
                 "{host}: the token was refused"
             ))),
+            // GitHub answers 404 for a private repository too
+            404 if github && self.github_token.is_none() => Err(LookupError::permanent(
+                "not found (or private: no GitHub token is configured)",
+            )),
             404 => Err(LookupError::permanent("not found")),
             status @ 500..=599 => Err(LookupError::outage(&host, format!("HTTP {status}"))),
             status => Err(LookupError::permanent(format!("{host}: HTTP {status}"))),
@@ -460,8 +464,8 @@ impl Sources {
 /// A 404 with what was not found.
 fn not_found(error: LookupError, what: &str) -> LookupError {
     match error {
-        LookupError::Permanent(reason) if reason == "not found" => {
-            LookupError::permanent(format!("{what}: not found"))
+        LookupError::Permanent(reason) if reason.starts_with("not found") => {
+            LookupError::permanent(format!("{what}: {reason}"))
         }
         other => other,
     }
