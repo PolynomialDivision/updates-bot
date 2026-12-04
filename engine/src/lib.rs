@@ -1,11 +1,25 @@
 //! The detection behind updates-bot: what is deployed (the software directory house-infra's
-//! deploy writes), what exists upstream, and which updates are open. No Matrix here.
+//! deploy writes), what exists upstream (OCI registries, GitHub, Forgejo, npm), and which
+//! updates are open (SQLite). No Matrix here; the bot builds its messages on [`check::Engine`]
+//! and the store.
 //!
 //! - [`inventory`]: the software directory (contract 1).
 //! - [`config`]: the rules (contract 2) and the engine's settings.
 //! - [`versions`]: Renovate's docker and regex versioning, and the candidates of a component.
+//! - [`http`], [`registry`], [`sources`]: the network, each source behind one call.
+//! - [`store`]: findings and what never changes (manifests by digest).
+//! - [`check`]: a round over every component.
 
+pub mod check;
 pub mod clock;
 pub mod config;
+pub mod http;
 pub mod inventory;
+pub mod lookup;
+pub mod registry;
+pub mod sources;
+pub mod store;
 pub mod versions;
+
+pub use check::{Engine, RoundReport};
+pub use lookup::LookupError;

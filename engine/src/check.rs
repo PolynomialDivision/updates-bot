@@ -1,0 +1,774 @@
+//! A round: read what is deployed, check every component against its sources, keep what was
+//! found.
+//!
+//! Components are checked a few at a time, each in its own task: a panic or a hung source
+//! costs that component, not the round. A component's result is written in one transaction as
+//! soon as it is in; a round that is cancelled (SIGTERM) stops starting checks, drops the
+//! running ones and leaves every component as it was before or after its own check.
+
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::Path,
+    sync::Arc,
+};
+
+use serde::Serialize;
+use tokio::task::JoinSet;
+use tokio_util::sync::CancellationToken;
+
+use crate::clock::Timestamp;
+use crate::config::{Effective, EngineConfig, GitHubRepo, Rules, Secret};
+use crate::http::{Counts, Http, Method};
+use crate::inventory::{self, Component, Deployed};
+use crate::lookup::LookupError;
+use crate::registry::{ImageName, Manifest, Platform, Registry};
+use crate::sources::{Datasource, Releases, Sources};
+use crate::store::{CheckRecord, Detail, Finding, Offer, Slot, Store, StoreError};
+use crate::versions::{propose, Change};
+
+/// The detection engine: configuration, client and store.
+pub struct Engine {
+    rules: Arc<Rules>,
+    platform: Platform,
+    parallel: usize,
+    github_token: Option<Secret>,
+    logins: Vec<crate::config::RegistryLogin>,
+    http: Http,
+    store: Arc<Store>,
+}
+
+/// The registry host whose manifest GETs Docker Hub counts against its pull limit.
+pub const DOCKER_HUB: &str = "registry-1.docker.io";
+
+impl Engine {
+    /// `config` as read and `rules` as compiled by [`EngineConfig::from_toml`].
+    pub fn new(config: &EngineConfig, rules: Rules, http: Http, store: Arc<Store>) -> Engine {
+        Engine {
+            rules: Arc::new(rules),
+            platform: Platform::parse(&config.check.platform).unwrap_or(Platform {
+                os: "linux".into(),
+                architecture: "amd64".into(),
+            }),
+            parallel: config.check.parallel.max(1),
+            github_token: config.check.github_token.clone(),
+            logins: config.registries.clone(),
+            http,
+            store,
+        }
+    }
+
+    pub fn store(&self) -> &Arc<Store> {
+        &self.store
+    }
+
+    pub fn rules(&self) -> &Rules {
+        &self.rules
+    }
+
+    /// One round over the software directory `software`.
+    pub async fn round(
+        &self,
+        software: &Path,
+        cancel: &CancellationToken,
+    ) -> Result<RoundReport, StoreError> {
+        let clock = self.http.clock().clone();
+        let started_at = clock.now();
+        let counts_before = self.http.counts();
+        let round = self.store.begin_round(started_at)?;
+
+        let read = inventory::read_dir(software);
+        let inventory_error = read.as_ref().err().map(ToString::to_string);
+        let synced = self.store.sync_inventory(read.as_ref(), started_at)?;
+        self.resolve_installed(&synced.changed, started_at)?;
+        let known = self.store.components()?;
+
+        let ctx = Arc::new(Ctx {
+            registry: Registry::new(self.http.clone(), self.store.clone(), &self.logins),
+            sources: Sources::new(
+                self.http.clone(),
+                self.store.clone(),
+                self.github_token.clone(),
+            ),
+            platform: self.platform.clone(),
+        });
+
+        let mut outcomes: HashMap<String, Outcome> = HashMap::new();
+        let mut queue = known.iter().map(|k| k.component.clone());
+        let mut running = JoinSet::new();
+        let mut tasks: HashMap<tokio::task::Id, String> = HashMap::new();
+        let mut interrupted = false;
+        loop {
+            while running.len() < self.parallel && !cancel.is_cancelled() {
+                let Some(component) = queue.next() else { break };
+                let rule = self.rules.resolve(component.name());
+                let ctx = ctx.clone();
+                let id = component.id.clone();
+                let handle = running.spawn(async move {
+                    let outcome = check(&ctx, &component, &rule).await;
+                    (component.id, outcome)
+                });
+                tasks.insert(handle.id(), id);
+            }
+            if running.is_empty() {
+                break;
+            }
+            let joined = tokio::select! {
+                biased;
+                _ = cancel.cancelled() => {
+                    interrupted = true;
+                    break;
+                }
+                joined = running.join_next_with_id() => joined,
+            };
+            let Some(joined) = joined else { break };
+            let (id, outcome) = match joined {
+                Ok((task, (id, outcome))) => {
+                    tasks.remove(&task);
+                    (id, outcome)
+                }
+                Err(error) => {
+                    let id = tasks.remove(&error.id()).unwrap_or_default();
+                    tracing::error!(component = %id, "the check failed: {error}");
+                    (
+                        id,
+                        Outcome::Failed(LookupError::permanent("internal error: the check failed")),
+                    )
+                }
+            };
+            if let Some(record) = outcome.record() {
+                self.store.record_check(&id, &record, clock.now())?;
+            }
+            outcomes.insert(id, outcome);
+        }
+        // dropping the set aborts what still runs: none of it has written anything
+        running.abort_all();
+        drop(running);
+        interrupted |= cancel.is_cancelled() && outcomes.len() < known.len();
+
+        let finished_at = clock.now();
+        self.store.finish_round(round, finished_at, interrupted)?;
+        let requests = requests_between(&counts_before, &self.http.counts());
+        let mut components = Vec::new();
+        for known in &known {
+            let component = &known.component;
+            let rule = self.rules.resolve(component.name());
+            let outcome = outcomes.get(&component.id);
+            components.push(ComponentReport::new(
+                known,
+                &rule,
+                outcome,
+                self.store.open_findings(Some(&component.id))?,
+            ));
+        }
+        let mut outages: BTreeMap<String, OutageReport> = BTreeMap::new();
+        for outcome in outcomes.values() {
+            if let Outcome::Failed(LookupError::Outage { host, reason }) = outcome {
+                let entry = outages.entry(host.clone()).or_insert_with(|| OutageReport {
+                    host: host.clone(),
+                    reason: reason.clone(),
+                    components: 0,
+                });
+                entry.components += 1;
+            }
+        }
+        Ok(RoundReport {
+            started_at,
+            finished_at,
+            interrupted,
+            inventory_error,
+            components,
+            outages: outages.into_values().collect(),
+            requests,
+        })
+    }
+
+    /// Findings the new pins have reached end as `installed`.
+    fn resolve_installed(
+        &self,
+        changed: &[(String, String, Option<String>)],
+        now: Timestamp,
+    ) -> Result<(), StoreError> {
+        if changed.is_empty() {
+            return Ok(());
+        }
+        let known = self.store.components()?;
+        for (id, _, _) in changed {
+            let Some(component) = known.iter().find(|k| &k.component.id == id) else {
+                continue;
+            };
+            let component = &component.component;
+            let rule = self.rules.resolve(component.name());
+            for finding in self.store.open_findings(Some(id))? {
+                if reached(component, &rule, &finding) {
+                    self.store.resolve(finding.id, "installed", now)?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Whether the installed pin of `component` is at or past `finding`.
+fn reached(component: &Component, rule: &Effective, finding: &Finding) -> bool {
+    match (&component.what, finding.slot) {
+        (Deployed::Image { digest, .. }, Slot::Rebuild) => {
+            digest.is_some() && digest.as_deref() == finding.digest.as_deref()
+        }
+        (_, Slot::Commits) => {
+            let installed = installed_commit(component);
+            match (installed, finding.detail.head.as_deref()) {
+                (Some(installed), Some(head)) => head.starts_with(&installed),
+                _ => false,
+            }
+        }
+        (_, _) => {
+            let installed = component.version();
+            if installed == finding.target {
+                return true;
+            }
+            let scheme = &rule.policy.scheme;
+            match (scheme.parse(installed), scheme.parse(&finding.target)) {
+                (Some(now), Some(target)) => {
+                    scheme.is_compatible(&now, &target) && scheme.compare(&now, &target).is_ge()
+                }
+                _ => false,
+            }
+        }
+    }
+}
+
+/// What one component's check came to.
+#[derive(Debug, Clone)]
+enum Outcome {
+    Checked {
+        offers: Vec<Offer>,
+        pending: Vec<Pending>,
+        source: Option<String>,
+    },
+    Failed(LookupError),
+    NotChecked(String),
+}
+
+impl Outcome {
+    fn record(&self) -> Option<CheckRecord> {
+        match self {
+            Outcome::Checked { offers, .. } => Some(CheckRecord::Success(offers.clone())),
+            Outcome::Failed(LookupError::Outage { host, reason }) => Some(CheckRecord::Failure {
+                outage: true,
+                host: Some(host.clone()),
+                reason: reason.clone(),
+            }),
+            Outcome::Failed(LookupError::Permanent(reason)) => Some(CheckRecord::Failure {
+                outage: false,
+                host: None,
+                reason: reason.clone(),
+            }),
+            Outcome::NotChecked(_) => None,
+        }
+    }
+}
+
+/// A candidate that is not installable yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Pending {
+    pub target: String,
+    pub reason: String,
+}
+
+/// What a round's lookups share.
+struct Ctx {
+    registry: Registry,
+    sources: Sources,
+    platform: Platform,
+}
+
+async fn check(ctx: &Ctx, component: &Component, rule: &Effective) -> Outcome {
+    if !rule.enabled {
+        return Outcome::NotChecked("disabled by a rule".into());
+    }
+    let result = match (&component.what, &rule.follow) {
+        (Deployed::Image { .. }, Some(follow)) | (Deployed::Package { .. }, Some(follow)) => {
+            match installed_commit(component) {
+                Some(commit) => {
+                    check_commit(ctx, &follow.repository, &follow.branch, &commit).await
+                }
+                None => Err(LookupError::permanent(format!(
+                    "the tag {:?} names no commit to follow",
+                    component.version()
+                ))),
+            }
+        }
+        (Deployed::Source { repository, commit }, follow) => {
+            let (repo, branch) = match follow {
+                Some(f) => (Some(f.repository.clone()), f.branch.clone()),
+                None => (GitHubRepo::parse(repository), "main".to_owned()),
+            };
+            match repo {
+                Some(repo) => check_commit(ctx, &repo, &branch, commit).await,
+                None => Err(LookupError::permanent(format!(
+                    "{repository} is not a GitHub repository"
+                ))),
+            }
+        }
+        (
+            Deployed::Image {
+                name, tag, digest, ..
+            },
+            None,
+        ) => check_image(ctx, name, tag, digest.as_deref(), rule).await,
+        (
+            Deployed::Package {
+                datasource,
+                name,
+                version,
+            },
+            None,
+        ) => check_package(ctx, datasource, name, version, rule).await,
+    };
+    match result {
+        Ok((offers, pending, source)) => Outcome::Checked {
+            offers,
+            pending,
+            source,
+        },
+        Err(error) => Outcome::Failed(error),
+    }
+}
+
+type Checked = Result<(Vec<Offer>, Vec<Pending>, Option<String>), LookupError>;
+
+async fn check_image(
+    ctx: &Ctx,
+    name: &str,
+    tag: &str,
+    pinned: Option<&str>,
+    rule: &Effective,
+) -> Checked {
+    let lookup = rule.lookup_name.as_deref().unwrap_or(name);
+    let image = ImageName::parse(lookup).map_err(LookupError::permanent)?;
+    let tags = ctx.registry.tags(&image).await?;
+    let proposal = propose(&rule.policy, tag, tags.iter().map(String::as_str), None)
+        .map_err(|e| LookupError::permanent(e.to_string()))?;
+    let mut offers = Vec::new();
+    let mut pending = Vec::new();
+    let slots = [
+        (Slot::Update, &proposal.update),
+        (Slot::NextSeries, &proposal.next_series),
+        (Slot::Upgrade, &proposal.upgrade),
+    ];
+    for (slot, candidate) in slots {
+        let Some(candidate) = candidate else { continue };
+        let head = ctx.registry.head(&image, &candidate.tag).await?;
+        match ctx
+            .registry
+            .platform_image(&image, &head.digest, &ctx.platform)
+            .await?
+        {
+            Some(_) => offers.push(Offer {
+                slot,
+                change: candidate.change,
+                target: candidate.tag.clone(),
+                digest: Some(head.digest),
+                detail: Detail::default(),
+            }),
+            None => pending.push(Pending {
+                target: candidate.tag.clone(),
+                reason: format!("no {} image yet", ctx.platform),
+            }),
+        }
+    }
+    if proposal.update.is_none() {
+        if let Some(pinned) = pinned {
+            match rebuild(ctx, &image, tag, pinned).await? {
+                Rebuild::None => {}
+                Rebuild::Offer(offer) => offers.insert(0, offer),
+                Rebuild::Pending(p) => pending.push(p),
+            }
+        }
+    }
+    let source = match &rule.source_repository {
+        Some(source) => Some(source.clone()),
+        // the installed image's label: two manifest GETs once per pin, so only when needed
+        None if !offers.is_empty() => installed_source(ctx, &image, tag, pinned).await,
+        None => None,
+    };
+    if let Some(source) = &source {
+        if let Some(datasource) = Datasource::for_repository(source) {
+            match ctx.sources.releases(&datasource).await {
+                Ok(releases) => decorate(&mut offers, &releases),
+                Err(e) => tracing::debug!(%source, "no release notes: {e}"),
+            }
+        }
+    }
+    Ok((offers, pending, source))
+}
+
+enum Rebuild {
+    None,
+    Offer(Offer),
+    Pending(Pending),
+}
+
+/// Whether the installed tag now points at another image for the platform. A changed index
+/// whose image for the platform is the same (new attestations, another architecture) is no
+/// rebuild.
+async fn rebuild(
+    ctx: &Ctx,
+    image: &ImageName,
+    tag: &str,
+    pinned: &str,
+) -> Result<Rebuild, LookupError> {
+    let head = ctx.registry.head(image, tag).await?;
+    if head.digest == pinned {
+        return Ok(Rebuild::None);
+    }
+    let installed = match &*ctx.registry.manifest(image, pinned).await? {
+        index @ Manifest::Index(_) => index.child_for(&ctx.platform),
+        Manifest::Image(_) => Some(pinned.to_owned()),
+    };
+    let now = ctx
+        .registry
+        .platform_image(image, &head.digest, &ctx.platform)
+        .await?;
+    Ok(match (installed, now) {
+        (_, None) => Rebuild::Pending(Pending {
+            target: tag.to_owned(),
+            reason: format!(
+                "the new image under this tag has no {} build yet",
+                ctx.platform
+            ),
+        }),
+        (Some(installed), Some(now)) if installed == now => Rebuild::None,
+        (_, Some(_)) => Rebuild::Offer(Offer {
+            slot: Slot::Rebuild,
+            change: Change::Rebuild,
+            target: tag.to_owned(),
+            digest: Some(head.digest),
+            detail: Detail::default(),
+        }),
+    })
+}
+
+/// `org.opencontainers.image.source` of the installed image (of what the tag points at now,
+/// without a pinned digest). None when it cannot be read: release notes are a nicety.
+async fn installed_source(
+    ctx: &Ctx,
+    image: &ImageName,
+    tag: &str,
+    pinned: Option<&str>,
+) -> Option<String> {
+    let digest = match pinned {
+        Some(d) => d.to_owned(),
+        None => ctx.registry.head(image, tag).await.ok()?.digest,
+    };
+    let result = async {
+        let child = ctx
+            .registry
+            .platform_image(image, &digest, &ctx.platform)
+            .await?;
+        match child {
+            Some(child) => Ok(ctx.registry.image_info(image, &child).await?.source),
+            None => Ok(None),
+        }
+    }
+    .await;
+    match result {
+        Ok(source) => source.map(|s| s.trim_end_matches(".git").to_owned()),
+        Err::<_, LookupError>(e) => {
+            tracing::debug!(%image, "no source label: {e}");
+            None
+        }
+    }
+}
+
+fn decorate(offers: &mut [Offer], releases: &Releases) {
+    for offer in offers.iter_mut().filter(|o| o.slot != Slot::Rebuild) {
+        if let Some(release) = releases.find(&offer.target) {
+            offer.detail.notes = release.url.clone();
+            offer.detail.published = release.published.clone();
+        }
+    }
+}
+
+async fn check_package(
+    ctx: &Ctx,
+    datasource: &str,
+    name: &str,
+    version: &str,
+    rule: &Effective,
+) -> Checked {
+    let source = Datasource::for_package(datasource, name).map_err(LookupError::permanent)?;
+    let releases = ctx.sources.releases(&source).await?;
+    let proposal = propose(
+        &rule.policy,
+        version,
+        releases.releases.iter().map(|r| r.version.as_str()),
+        releases.latest.as_deref(),
+    )
+    .map_err(|e| LookupError::permanent(e.to_string()))?;
+    let slots = [
+        (Slot::Update, &proposal.update),
+        (Slot::NextSeries, &proposal.next_series),
+        (Slot::Upgrade, &proposal.upgrade),
+    ];
+    let mut offers: Vec<Offer> = slots
+        .into_iter()
+        .filter_map(|(slot, c)| {
+            c.as_ref().map(|c| Offer {
+                slot,
+                change: c.change,
+                target: c.tag.clone(),
+                digest: None,
+                detail: Detail::default(),
+            })
+        })
+        .collect();
+    decorate(&mut offers, &releases);
+    let repository = match &source {
+        Datasource::GitHubTags(repo) | Datasource::GitHubReleases(repo) => Some(repo.url()),
+        _ => rule.source_repository.clone(),
+    };
+    Ok((offers, Vec::new(), repository))
+}
+
+async fn check_commit(ctx: &Ctx, repo: &GitHubRepo, branch: &str, installed: &str) -> Checked {
+    let installed = installed.to_ascii_lowercase();
+    let head = ctx.sources.branch_head(repo, branch).await?;
+    if head.starts_with(&installed) {
+        return Ok((Vec::new(), Vec::new(), Some(repo.url())));
+    }
+    let comparison = ctx.sources.compare(repo, &installed, &head).await?;
+    let offers = match comparison.status.as_str() {
+        "identical" | "behind" => Vec::new(),
+        "ahead" | "diverged" => vec![Offer {
+            slot: Slot::Commits,
+            change: Change::Commits,
+            target: branch.to_owned(),
+            digest: None,
+            detail: Detail {
+                notes: Some(format!("{}/compare/{installed}...{head}", repo.url())),
+                head: Some(head),
+                commits: Some(comparison.ahead_by),
+                diverged: comparison.status == "diverged",
+                ..Detail::default()
+            },
+        }],
+        other => {
+            return Err(LookupError::outage(
+                "api.github.com",
+                format!("an unknown comparison status {other:?}"),
+            ))
+        }
+    };
+    Ok((offers, Vec::new(), Some(repo.url())))
+}
+
+/// The commit a component is built from: a source's commit, or the hex at the end of an
+/// image tag (`sha-0123456789ab`, `gpu-0123456789ab`).
+fn installed_commit(component: &Component) -> Option<String> {
+    let text = match &component.what {
+        Deployed::Source { commit, .. } => return Some(commit.to_ascii_lowercase()),
+        Deployed::Image { tag, .. } => tag.as_str(),
+        Deployed::Package { version, .. } => version.as_str(),
+    };
+    let hex = text.rsplit(['-', '_']).next()?;
+    ((7..=40).contains(&hex.len()) && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+        .then(|| hex.to_ascii_lowercase())
+}
+
+// ── the report ───────────────────────────────────────────────────────────────────────────
+
+/// What a round found, for people (the command line, later the bot) and for comparing with
+/// Renovate (`--json`).
+#[derive(Debug, Clone, Serialize)]
+pub struct RoundReport {
+    pub started_at: Timestamp,
+    pub finished_at: Timestamp,
+    /// Stopped before every component was checked.
+    pub interrupted: bool,
+    /// The software directory could not be listed: every stack is stale.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inventory_error: Option<String>,
+    pub components: Vec<ComponentReport>,
+    /// Sources that could not be asked, with the components that waited for them.
+    pub outages: Vec<OutageReport>,
+    pub requests: Vec<HostRequests>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct OutageReport {
+    pub host: String,
+    pub reason: String,
+    pub components: usize,
+}
+
+/// One component after the round.
+#[derive(Debug, Clone, Serialize)]
+pub struct ComponentReport {
+    pub id: String,
+    pub stack: String,
+    pub kind: &'static str,
+    pub name: String,
+    pub installed: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
+    /// The stack's file could not be read this time: what is shown is its last known state.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stale: Option<String>,
+    pub status: Status,
+    /// What this round's check offered.
+    pub offers: Vec<Offer>,
+    /// Candidates that are not installable yet.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pending: Vec<Pending>,
+    /// The open findings after the round, with their first sighting.
+    pub findings: Vec<Finding>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub stateful: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+/// A component's state after the round.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum Status {
+    /// Checked: nothing newer.
+    Current,
+    /// Checked: see the offers.
+    Behind,
+    /// This component cannot be checked, and why.
+    Unknown { reason: String },
+    /// A source could not be asked; the findings stay as they were.
+    Unavailable { host: String, reason: String },
+    /// Not checked: a rule turns it off, or the round ended first.
+    NotChecked { reason: String },
+}
+
+impl ComponentReport {
+    fn new(
+        known: &crate::store::Known,
+        rule: &Effective,
+        outcome: Option<&Outcome>,
+        findings: Vec<Finding>,
+    ) -> Self {
+        let component = &known.component;
+        let (status, offers, pending, source) = match outcome {
+            Some(Outcome::Checked {
+                offers,
+                pending,
+                source,
+            }) => (
+                if offers.is_empty() {
+                    Status::Current
+                } else {
+                    Status::Behind
+                },
+                offers.clone(),
+                pending.clone(),
+                source.clone(),
+            ),
+            Some(Outcome::Failed(LookupError::Permanent(reason))) => (
+                Status::Unknown {
+                    reason: reason.clone(),
+                },
+                Vec::new(),
+                Vec::new(),
+                rule.source_repository.clone(),
+            ),
+            Some(Outcome::Failed(LookupError::Outage { host, reason })) => (
+                Status::Unavailable {
+                    host: host.clone(),
+                    reason: reason.clone(),
+                },
+                Vec::new(),
+                Vec::new(),
+                rule.source_repository.clone(),
+            ),
+            Some(Outcome::NotChecked(reason)) => (
+                Status::NotChecked {
+                    reason: reason.clone(),
+                },
+                Vec::new(),
+                Vec::new(),
+                rule.source_repository.clone(),
+            ),
+            None => (
+                Status::NotChecked {
+                    reason: "the round ended first".into(),
+                },
+                Vec::new(),
+                Vec::new(),
+                rule.source_repository.clone(),
+            ),
+        };
+        let digest = match &component.what {
+            Deployed::Image { digest, .. } => digest.clone(),
+            _ => None,
+        };
+        ComponentReport {
+            id: component.id.clone(),
+            stack: component.stack.clone(),
+            kind: component.kind(),
+            name: component.name().to_owned(),
+            installed: component.version().to_owned(),
+            digest,
+            stale: known
+                .stale
+                .as_ref()
+                .map(|(since, why)| format!("{why} (since {})", crate::clock::rfc3339(*since))),
+            status,
+            offers,
+            pending,
+            findings,
+            source,
+            stateful: rule.stateful,
+            group: rule.group.clone(),
+            notes: rule.notes.clone(),
+        }
+    }
+}
+
+/// Requests of one round to one host.
+#[derive(Debug, Clone, Serialize)]
+pub struct HostRequests {
+    pub host: String,
+    pub total: u32,
+    /// By method and label: `GET manifest`, `HEAD manifest`, `GET tags`, …
+    pub by_kind: BTreeMap<String, u32>,
+    /// Requests the host counts against an anonymous limit (Docker Hub: manifest GETs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub counted: Option<u32>,
+}
+
+fn requests_between(before: &Counts, after: &Counts) -> Vec<HostRequests> {
+    let mut hosts: BTreeMap<String, HostRequests> = BTreeMap::new();
+    for ((host, method, label), n) in after {
+        let n = n - before
+            .get(&(host.clone(), *method, label))
+            .copied()
+            .unwrap_or(0);
+        if n == 0 {
+            continue;
+        }
+        let entry = hosts.entry(host.clone()).or_insert_with(|| HostRequests {
+            host: host.clone(),
+            total: 0,
+            by_kind: BTreeMap::new(),
+            counted: (host == DOCKER_HUB).then_some(0),
+        });
+        entry.total += n;
+        *entry
+            .by_kind
+            .entry(format!("{} {label}", method.as_str()))
+            .or_default() += n;
+        if host == DOCKER_HUB && *method == Method::Get && *label == "manifest" {
+            *entry.counted.get_or_insert(0) += n;
+        }
+    }
+    hosts.into_values().collect()
+}

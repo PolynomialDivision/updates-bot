@@ -1,0 +1,897 @@
+//! The engine's durable state (SQLite): the deployed components as last read, every source's
+//! last success and failure per component, the findings, and what registries say for good
+//! (manifests and image configurations by digest, ETags).
+//!
+//! The rules the state keeps, whatever happens around it:
+//! - A failed or incomplete check changes no finding ([`Store::record_check`] with a
+//!   failure touches only the check's own row).
+//! - A finding ends only when the installed version has reached it ([`Store::resolve`] with
+//!   `installed`, decided by the round) or a successful check no longer shows it
+//!   (`superseded` by another target in its slot, or `gone`), or its component was removed by
+//!   a successful read of its stack (`removed`).
+//! - Age counts from the engine's own first sighting (`first_seen`), not from an image's date.
+//! - Every change of one component is one transaction: a round stopped in the middle leaves
+//!   each component as it was before or after its check, never between.
+//!
+//! The migrations are numbered and recorded in `schema_migrations` as mxbot-common's SQLite
+//! module records them (the same table), and a database a newer version migrated is refused.
+
+use std::{collections::HashSet, fmt, path::Path, sync::Mutex};
+
+use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use serde::{Deserialize, Serialize};
+
+use crate::clock::Timestamp;
+use crate::inventory::{Component, Deployed, DirError, Inventory, StackRead};
+use crate::versions::Change;
+
+/// Never edit a migration that has shipped: add the next.
+const MIGRATIONS: &[(i64, &str)] = &[(1, SCHEMA_V1)];
+
+const SCHEMA_V1: &str = "
+CREATE TABLE stacks (
+    stack        TEXT PRIMARY KEY,
+    release      TEXT,
+    read_at      INTEGER,
+    stale_since  INTEGER,
+    stale_reason TEXT
+);
+CREATE TABLE components (
+    id          TEXT PRIMARY KEY,
+    stack       TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    version     TEXT NOT NULL,
+    digest      TEXT,
+    runs        INTEGER NOT NULL DEFAULT 1,
+    datasource  TEXT,
+    first_seen  INTEGER NOT NULL,
+    changed_at  INTEGER NOT NULL,
+    removed_at  INTEGER
+);
+CREATE TABLE checks (
+    component_id  TEXT PRIMARY KEY REFERENCES components (id),
+    last_success  INTEGER,
+    last_failure  INTEGER,
+    failure       TEXT,
+    failure_host  TEXT,
+    outage        INTEGER,
+    failing_since INTEGER
+);
+CREATE TABLE findings (
+    id           INTEGER PRIMARY KEY,
+    component_id TEXT NOT NULL REFERENCES components (id),
+    slot         TEXT NOT NULL,
+    target       TEXT NOT NULL,
+    change       TEXT NOT NULL,
+    digest       TEXT,
+    detail       TEXT NOT NULL DEFAULT '{}',
+    first_seen   INTEGER NOT NULL,
+    last_seen    INTEGER NOT NULL,
+    resolved_at  INTEGER,
+    resolution   TEXT
+);
+CREATE UNIQUE INDEX findings_open ON findings (component_id, slot, target)
+    WHERE resolved_at IS NULL;
+CREATE TABLE http_cache (
+    url       TEXT PRIMARY KEY,
+    etag      TEXT NOT NULL,
+    link      TEXT,
+    body      BLOB NOT NULL,
+    stored_at INTEGER NOT NULL
+);
+CREATE TABLE manifests (
+    digest     TEXT PRIMARY KEY,
+    media_type TEXT NOT NULL,
+    body       BLOB NOT NULL
+);
+CREATE TABLE image_configs (
+    digest       TEXT PRIMARY KEY,
+    os           TEXT,
+    architecture TEXT,
+    source       TEXT,
+    revision     TEXT,
+    version      TEXT
+);
+CREATE TABLE rounds (
+    id          INTEGER PRIMARY KEY,
+    started_at  INTEGER NOT NULL,
+    finished_at INTEGER,
+    interrupted INTEGER NOT NULL DEFAULT 0
+);
+";
+
+/// The table of applied migrations, as mxbot-common's SQLite module writes it.
+const SCHEMA_MIGRATIONS: &str = "CREATE TABLE IF NOT EXISTS schema_migrations (
+             version     INTEGER PRIMARY KEY,
+             applied_at  TEXT NOT NULL
+         );";
+
+/// A database problem: the round cannot go on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoreError(pub String);
+
+impl fmt::Display for StoreError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for StoreError {}
+
+impl From<rusqlite::Error> for StoreError {
+    fn from(e: rusqlite::Error) -> Self {
+        StoreError(e.to_string())
+    }
+}
+
+type Result<T> = std::result::Result<T, StoreError>;
+
+/// What a finding is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Slot {
+    /// A new image under the installed tag.
+    Rebuild,
+    /// A newer version in the installed series: the next update run applies it.
+    Update,
+    /// The next series (stepwise components), when it is not the newest.
+    NextSeries,
+    /// The newest series: needs a decision.
+    Upgrade,
+    /// The followed branch has commits the deployment lacks.
+    Commits,
+}
+
+impl Slot {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Slot::Rebuild => "rebuild",
+            Slot::Update => "update",
+            Slot::NextSeries => "next-series",
+            Slot::Upgrade => "upgrade",
+            Slot::Commits => "commits",
+        }
+    }
+
+    fn parse(text: &str) -> Option<Slot> {
+        [
+            Slot::Rebuild,
+            Slot::Update,
+            Slot::NextSeries,
+            Slot::Upgrade,
+            Slot::Commits,
+        ]
+        .into_iter()
+        .find(|s| s.as_str() == text)
+    }
+}
+
+fn change_from(text: &str) -> Change {
+    [
+        Change::Rebuild,
+        Change::Patch,
+        Change::Minor,
+        Change::Major,
+        Change::Commits,
+    ]
+    .into_iter()
+    .find(|c| c.as_str() == text)
+    .unwrap_or(Change::Patch)
+}
+
+/// What a finding adds for people: where to read about it, how far behind.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Detail {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub published: Option<String>,
+    /// The followed branch's head commit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub head: Option<String>,
+    /// Commits the deployment lacks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commits: Option<u64>,
+    /// The deployed commit is not on the branch.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub diverged: bool,
+}
+
+/// One thing a successful check found to move to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Offer {
+    pub slot: Slot,
+    pub change: Change,
+    /// The tag or version (the branch for commits).
+    pub target: String,
+    /// The image the tag points at (images only).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
+    pub detail: Detail,
+}
+
+/// A finding as stored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Finding {
+    pub id: i64,
+    pub component_id: String,
+    pub slot: Slot,
+    pub change: Change,
+    pub target: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub digest: Option<String>,
+    pub detail: Detail,
+    pub first_seen: Timestamp,
+    pub last_seen: Timestamp,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resolved_at: Option<Timestamp>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resolution: Option<String>,
+}
+
+/// The result of one component's check, as the store keeps it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckRecord {
+    /// Complete: these are the offers now (none: up to date).
+    Success(Vec<Offer>),
+    /// Not complete; findings stay as they are.
+    Failure {
+        outage: bool,
+        host: Option<String>,
+        reason: String,
+    },
+}
+
+/// The last success and failure of a component's check.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct CheckState {
+    pub last_success: Option<Timestamp>,
+    pub last_failure: Option<Timestamp>,
+    pub failure: Option<String>,
+    pub failing_since: Option<Timestamp>,
+}
+
+/// An image configuration, by its digest.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ImageInfo {
+    pub os: Option<String>,
+    pub architecture: Option<String>,
+    /// `org.opencontainers.image.source`
+    pub source: Option<String>,
+    pub revision: Option<String>,
+    pub version: Option<String>,
+}
+
+/// A kept answer with its validator.
+#[derive(Debug, Clone)]
+pub struct CachedAnswer {
+    pub etag: String,
+    pub link: Option<String>,
+    pub body: Vec<u8>,
+}
+
+/// A component as last read, and whether its stack's file could be read this time.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Known {
+    pub component: Component,
+    pub first_seen: Timestamp,
+    /// The stack's file could not be read: since when, and why.
+    pub stale: Option<(Timestamp, String)>,
+}
+
+/// What a read of the directory changed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Synced {
+    /// Components whose pin changed: id, and the version and digest before.
+    pub changed: Vec<(String, String, Option<String>)>,
+    pub added: Vec<String>,
+    pub removed: Vec<String>,
+}
+
+/// The store. One connection, used briefly from the round's tasks.
+pub struct Store {
+    conn: Mutex<Connection>,
+}
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Store> {
+        let conn = Connection::open(path)
+            .map_err(|e| StoreError(format!("opening {}: {e}", path.display())))?;
+        conn.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             PRAGMA foreign_keys = ON;
+             PRAGMA synchronous = NORMAL;
+             PRAGMA busy_timeout = 5000;",
+        )?;
+        Self::migrated(conn)
+    }
+
+    pub fn open_in_memory() -> Result<Store> {
+        let conn = Connection::open_in_memory()?;
+        conn.execute_batch("PRAGMA foreign_keys = ON;")?;
+        Self::migrated(conn)
+    }
+
+    fn migrated(mut conn: Connection) -> Result<Store> {
+        migrate(&mut conn)?;
+        Ok(Store {
+            conn: Mutex::new(conn),
+        })
+    }
+
+    fn with<T>(&self, f: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
+        let mut conn = self.conn.lock().unwrap_or_else(|e| e.into_inner());
+        f(&mut conn)
+    }
+
+    // ── what registries say for good ───────────────────────────────────────────────────
+
+    pub fn manifest(&self, digest: &str) -> Result<Option<(String, Vec<u8>)>> {
+        self.with(|c| {
+            Ok(c.query_row(
+                "SELECT media_type, body FROM manifests WHERE digest = ?1",
+                [digest],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?)
+        })
+    }
+
+    pub fn put_manifest(&self, digest: &str, media_type: &str, body: &[u8]) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "INSERT OR IGNORE INTO manifests (digest, media_type, body) VALUES (?1, ?2, ?3)",
+                params![digest, media_type, body],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn image_info(&self, digest: &str) -> Result<Option<ImageInfo>> {
+        self.with(|c| {
+            Ok(c.query_row(
+                "SELECT os, architecture, source, revision, version FROM image_configs
+                 WHERE digest = ?1",
+                [digest],
+                |r| {
+                    Ok(ImageInfo {
+                        os: r.get(0)?,
+                        architecture: r.get(1)?,
+                        source: r.get(2)?,
+                        revision: r.get(3)?,
+                        version: r.get(4)?,
+                    })
+                },
+            )
+            .optional()?)
+        })
+    }
+
+    pub fn put_image_info(&self, digest: &str, info: &ImageInfo) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "INSERT OR IGNORE INTO image_configs
+                     (digest, os, architecture, source, revision, version)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    digest,
+                    info.os,
+                    info.architecture,
+                    info.source,
+                    info.revision,
+                    info.version
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn etag(&self, url: &str) -> Result<Option<CachedAnswer>> {
+        self.with(|c| {
+            Ok(c.query_row(
+                "SELECT etag, link, body FROM http_cache WHERE url = ?1",
+                [url],
+                |r| {
+                    Ok(CachedAnswer {
+                        etag: r.get(0)?,
+                        link: r.get(1)?,
+                        body: r.get(2)?,
+                    })
+                },
+            )
+            .optional()?)
+        })
+    }
+
+    pub fn put_etag(&self, url: &str, etag: &str, link: Option<&str>, body: &[u8]) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO http_cache (url, etag, link, body, stored_at)
+                 VALUES (?1, ?2, ?3, ?4, strftime('%s', 'now'))
+                 ON CONFLICT (url) DO UPDATE SET etag = ?2, link = ?3, body = ?4,
+                     stored_at = strftime('%s', 'now')",
+                params![url, etag, link, body],
+            )?;
+            Ok(())
+        })
+    }
+
+    // ── what is deployed ───────────────────────────────────────────────────────────────
+
+    /// Bring the components in line with a read of the directory. Stacks that could not be
+    /// read keep their components and become stale; a component disappears only when its
+    /// stack's file was read without it.
+    pub fn sync_inventory(
+        &self,
+        read: std::result::Result<&Inventory, &DirError>,
+        now: Timestamp,
+    ) -> Result<Synced> {
+        self.with(|c| {
+            let tx = c.transaction()?;
+            let mut synced = Synced::default();
+            let known: Vec<String> = {
+                let mut stmt = tx.prepare("SELECT stack FROM stacks")?;
+                let rows = stmt.query_map([], |r| r.get(0))?;
+                rows.collect::<rusqlite::Result<_>>()?
+            };
+            let inventory = match read {
+                Ok(inventory) => inventory,
+                Err(error) => {
+                    for stack in &known {
+                        mark_stale(&tx, stack, &format!("directory unreadable: {error}"), now)?;
+                    }
+                    tx.commit()?;
+                    return Ok(synced);
+                }
+            };
+            let mut listed = HashSet::new();
+            for entry in &inventory.stacks {
+                match entry {
+                    StackRead::Unreadable { stack, reason } => {
+                        listed.insert(stack.clone());
+                        mark_stale(&tx, stack, reason, now)?;
+                    }
+                    StackRead::Read(stack) => {
+                        listed.insert(stack.stack.clone());
+                        tx.execute(
+                            "INSERT INTO stacks (stack, release, read_at) VALUES (?1, ?2, ?3)
+                             ON CONFLICT (stack) DO UPDATE SET release = ?2, read_at = ?3,
+                                 stale_since = NULL, stale_reason = NULL",
+                            params![stack.stack, stack.release, now],
+                        )?;
+                        let mut present = HashSet::new();
+                        for component in &stack.components {
+                            present.insert(component.id.clone());
+                            upsert_component(&tx, component, now, &mut synced)?;
+                        }
+                        let ids: Vec<String> = {
+                            let mut stmt = tx.prepare(
+                                "SELECT id FROM components WHERE stack = ?1 AND removed_at IS NULL",
+                            )?;
+                            let rows = stmt.query_map([&stack.stack], |r| r.get(0))?;
+                            rows.collect::<rusqlite::Result<_>>()?
+                        };
+                        for id in ids.into_iter().filter(|id| !present.contains(id)) {
+                            tx.execute(
+                                "UPDATE components SET removed_at = ?2 WHERE id = ?1",
+                                params![id, now],
+                            )?;
+                            tx.execute(
+                                "UPDATE findings SET resolved_at = ?2, resolution = 'removed'
+                                 WHERE component_id = ?1 AND resolved_at IS NULL",
+                                params![id, now],
+                            )?;
+                            synced.removed.push(id);
+                        }
+                    }
+                }
+            }
+            for stack in known.iter().filter(|s| !listed.contains(*s)) {
+                mark_stale(&tx, stack, "its file is missing", now)?;
+            }
+            tx.commit()?;
+            Ok(synced)
+        })
+    }
+
+    /// Every component not removed, with its stack's staleness.
+    pub fn components(&self) -> Result<Vec<Known>> {
+        self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT c.id, c.stack, c.kind, c.name, c.version, c.digest, c.runs, c.datasource,
+                        c.first_seen, s.stale_since, s.stale_reason
+                 FROM components c LEFT JOIN stacks s ON s.stack = c.stack
+                 WHERE c.removed_at IS NULL ORDER BY c.id",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                let kind: String = r.get(2)?;
+                let name: String = r.get(3)?;
+                let version: String = r.get(4)?;
+                let what = match kind.as_str() {
+                    "package" => Deployed::Package {
+                        datasource: r.get::<_, Option<String>>(7)?.unwrap_or_default(),
+                        name,
+                        version,
+                    },
+                    "source" => Deployed::Source {
+                        repository: name,
+                        commit: version,
+                    },
+                    _ => Deployed::Image {
+                        name,
+                        tag: version,
+                        digest: r.get(5)?,
+                        runs: r.get(6)?,
+                    },
+                };
+                let stale_since: Option<Timestamp> = r.get(9)?;
+                let stale_reason: Option<String> = r.get(10)?;
+                Ok(Known {
+                    component: Component {
+                        id: r.get(0)?,
+                        stack: r.get(1)?,
+                        what,
+                    },
+                    first_seen: r.get(8)?,
+                    stale: stale_since.map(|since| (since, stale_reason.unwrap_or_default())),
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+    }
+
+    // ── findings ───────────────────────────────────────────────────────────────────────
+
+    /// Keep the result of one component's check: a success reconciles its findings with the
+    /// offers, a failure only notes itself.
+    pub fn record_check(&self, id: &str, record: &CheckRecord, now: Timestamp) -> Result<()> {
+        self.with(|c| {
+            let tx = c.transaction()?;
+            match record {
+                CheckRecord::Failure {
+                    outage,
+                    host,
+                    reason,
+                } => {
+                    tx.execute(
+                        "INSERT INTO checks (component_id, last_failure, failure, failure_host,
+                                             outage, failing_since)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?2)
+                         ON CONFLICT (component_id) DO UPDATE SET last_failure = ?2,
+                             failure = ?3, failure_host = ?4, outage = ?5,
+                             failing_since = COALESCE(failing_since, ?2)",
+                        params![id, now, reason, host, outage],
+                    )?;
+                }
+                CheckRecord::Success(offers) => {
+                    tx.execute(
+                        "INSERT INTO checks (component_id, last_success) VALUES (?1, ?2)
+                         ON CONFLICT (component_id) DO UPDATE SET last_success = ?2,
+                             failure = NULL, failure_host = NULL, outage = NULL,
+                             failing_since = NULL",
+                        params![id, now],
+                    )?;
+                    reconcile(&tx, id, offers, now)?;
+                }
+            }
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    /// End a finding (`installed`, decided by the round from the new pin).
+    pub fn resolve(&self, finding: i64, resolution: &str, now: Timestamp) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE findings SET resolved_at = ?2, resolution = ?3
+                 WHERE id = ?1 AND resolved_at IS NULL",
+                params![finding, now, resolution],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// The open findings, of one component or of all.
+    pub fn open_findings(&self, component: Option<&str>) -> Result<Vec<Finding>> {
+        self.findings_where(
+            "resolved_at IS NULL AND (?1 IS NULL OR component_id = ?1)",
+            component,
+        )
+    }
+
+    /// Every finding of a component, ended ones too, oldest first.
+    pub fn history(&self, component: &str) -> Result<Vec<Finding>> {
+        self.findings_where("component_id = ?1", Some(component))
+    }
+
+    fn findings_where(&self, condition: &str, component: Option<&str>) -> Result<Vec<Finding>> {
+        self.with(|c| {
+            let mut stmt = c.prepare(&format!(
+                "SELECT id, component_id, slot, change, target, digest, detail, first_seen,
+                        last_seen, resolved_at, resolution
+                 FROM findings WHERE {condition} ORDER BY component_id, id"
+            ))?;
+            let rows = stmt.query_map([component], |r| {
+                let slot: String = r.get(2)?;
+                let change: String = r.get(3)?;
+                let detail: String = r.get(6)?;
+                Ok(Finding {
+                    id: r.get(0)?,
+                    component_id: r.get(1)?,
+                    slot: Slot::parse(&slot).unwrap_or(Slot::Update),
+                    change: change_from(&change),
+                    target: r.get(4)?,
+                    digest: r.get(5)?,
+                    detail: serde_json::from_str(&detail).unwrap_or_default(),
+                    first_seen: r.get(7)?,
+                    last_seen: r.get(8)?,
+                    resolved_at: r.get(9)?,
+                    resolution: r.get(10)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+    }
+
+    pub fn check_state(&self, component: &str) -> Result<CheckState> {
+        self.with(|c| {
+            Ok(c.query_row(
+                "SELECT last_success, last_failure, failure, failing_since FROM checks
+                 WHERE component_id = ?1",
+                [component],
+                |r| {
+                    Ok(CheckState {
+                        last_success: r.get(0)?,
+                        last_failure: r.get(1)?,
+                        failure: r.get(2)?,
+                        failing_since: r.get(3)?,
+                    })
+                },
+            )
+            .optional()?
+            .unwrap_or_default())
+        })
+    }
+
+    // ── rounds ─────────────────────────────────────────────────────────────────────────
+
+    pub fn begin_round(&self, now: Timestamp) -> Result<i64> {
+        self.with(|c| {
+            c.execute("INSERT INTO rounds (started_at) VALUES (?1)", [now])?;
+            Ok(c.last_insert_rowid())
+        })
+    }
+
+    pub fn finish_round(&self, round: i64, now: Timestamp, interrupted: bool) -> Result<()> {
+        self.with(|c| {
+            c.execute(
+                "UPDATE rounds SET finished_at = ?2, interrupted = ?3 WHERE id = ?1",
+                params![round, now, interrupted],
+            )?;
+            Ok(())
+        })
+    }
+}
+
+fn mark_stale(tx: &Transaction<'_>, stack: &str, reason: &str, now: Timestamp) -> Result<()> {
+    tx.execute(
+        "INSERT INTO stacks (stack, stale_since, stale_reason) VALUES (?1, ?2, ?3)
+         ON CONFLICT (stack) DO UPDATE SET stale_since = COALESCE(stale_since, ?2),
+             stale_reason = ?3",
+        params![stack, now, reason],
+    )?;
+    Ok(())
+}
+
+/// A component row as stored: kind, name, version, digest, runs, datasource, removed_at.
+type StoredPin = (
+    String,
+    String,
+    String,
+    Option<String>,
+    bool,
+    Option<String>,
+    Option<Timestamp>,
+);
+
+fn upsert_component(
+    tx: &Transaction<'_>,
+    component: &Component,
+    now: Timestamp,
+    synced: &mut Synced,
+) -> Result<()> {
+    let (kind, name, version, digest, runs, datasource) = match &component.what {
+        Deployed::Image {
+            name,
+            tag,
+            digest,
+            runs,
+        } => ("image", name, tag, digest.clone(), *runs, None),
+        Deployed::Package {
+            datasource,
+            name,
+            version,
+        } => (
+            "package",
+            name,
+            version,
+            None,
+            true,
+            Some(datasource.clone()),
+        ),
+        Deployed::Source { repository, commit } => ("source", repository, commit, None, true, None),
+    };
+    let before: Option<StoredPin> = tx
+        .query_row(
+            "SELECT kind, name, version, digest, runs, datasource, removed_at FROM components
+             WHERE id = ?1",
+            [&component.id],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                ))
+            },
+        )
+        .optional()?;
+    match before {
+        None => {
+            tx.execute(
+                "INSERT INTO components (id, stack, kind, name, version, digest, runs, datasource,
+                                         first_seen, changed_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)",
+                params![
+                    component.id,
+                    component.stack,
+                    kind,
+                    name,
+                    version,
+                    digest,
+                    runs,
+                    datasource,
+                    now
+                ],
+            )?;
+            synced.added.push(component.id.clone());
+        }
+        Some((k, n, v, d, r, ds, removed)) => {
+            let same = k == kind
+                && &n == name
+                && &v == version
+                && d == digest
+                && r == runs
+                && ds == datasource;
+            if same && removed.is_none() {
+                return Ok(());
+            }
+            tx.execute(
+                "UPDATE components SET kind = ?2, name = ?3, version = ?4, digest = ?5, runs = ?6,
+                     datasource = ?7, changed_at = ?8, removed_at = NULL
+                 WHERE id = ?1",
+                params![
+                    component.id,
+                    kind,
+                    name,
+                    version,
+                    digest,
+                    runs,
+                    datasource,
+                    now
+                ],
+            )?;
+            if removed.is_some() {
+                synced.added.push(component.id.clone());
+            } else if !(v == *version && d == digest) || k != kind || &n != name {
+                synced.changed.push((component.id.clone(), v, d));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The findings of a component after a successful check: what it shows is open (and seen
+/// now), what it no longer shows ends.
+fn reconcile(tx: &Transaction<'_>, id: &str, offers: &[Offer], now: Timestamp) -> Result<()> {
+    let open: Vec<(i64, String, String)> = {
+        let mut stmt = tx.prepare(
+            "SELECT id, slot, target FROM findings WHERE component_id = ?1 AND resolved_at IS NULL",
+        )?;
+        let rows = stmt.query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    };
+    for (finding, slot, target) in &open {
+        if offers
+            .iter()
+            .any(|o| o.slot.as_str() == slot && &o.target == target)
+        {
+            continue;
+        }
+        let resolution = if offers.iter().any(|o| o.slot.as_str() == slot) {
+            "superseded"
+        } else {
+            "gone"
+        };
+        tx.execute(
+            "UPDATE findings SET resolved_at = ?2, resolution = ?3 WHERE id = ?1",
+            params![finding, now, resolution],
+        )?;
+    }
+    for offer in offers {
+        let detail = serde_json::to_string(&offer.detail).unwrap_or_else(|_| "{}".into());
+        let updated = tx.execute(
+            "UPDATE findings SET last_seen = ?4, change = ?5, digest = ?6, detail = ?7
+             WHERE component_id = ?1 AND slot = ?2 AND target = ?3 AND resolved_at IS NULL",
+            params![
+                id,
+                offer.slot.as_str(),
+                offer.target,
+                now,
+                offer.change.as_str(),
+                offer.digest,
+                detail
+            ],
+        )?;
+        if updated == 0 {
+            tx.execute(
+                "INSERT INTO findings (component_id, slot, target, change, digest, detail,
+                                       first_seen, last_seen)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)",
+                params![
+                    id,
+                    offer.slot.as_str(),
+                    offer.target,
+                    offer.change.as_str(),
+                    offer.digest,
+                    detail,
+                    now
+                ],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+fn migrate(conn: &mut Connection) -> Result<()> {
+    let kept: bool = conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master
+                       WHERE type = 'table' AND name = 'schema_migrations')",
+        [],
+        |r| r.get(0),
+    )?;
+    let done: Vec<i64> = if kept {
+        let mut stmt = conn.prepare("SELECT version FROM schema_migrations")?;
+        let rows = stmt.query_map([], |r| r.get(0))?;
+        rows.collect::<rusqlite::Result<_>>()?
+    } else {
+        Vec::new()
+    };
+    let known = MIGRATIONS.last().map_or(0, |(v, _)| *v);
+    if let Some(newest) = done.iter().max().filter(|n| **n > known) {
+        return Err(StoreError(format!(
+            "the database is from a newer version (migration {newest}, this one knows up to \
+             {known}): run the newer version, or restore a backup from before it"
+        )));
+    }
+    for (version, sql) in MIGRATIONS {
+        if done.contains(version) {
+            continue;
+        }
+        let tx = conn.transaction()?;
+        tx.execute_batch(SCHEMA_MIGRATIONS)?;
+        tx.execute_batch(sql)
+            .map_err(|e| StoreError(format!("applying migration {version}: {e}")))?;
+        tx.execute(
+            "INSERT INTO schema_migrations (version, applied_at)
+             VALUES (?1, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))",
+            [version],
+        )?;
+        tx.commit()?;
+    }
+    Ok(())
+}

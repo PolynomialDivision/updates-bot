@@ -9,10 +9,23 @@ description = "What is deployed, what exists upstream, and what is open: the det
 [dependencies]
 # Dates in reports and the HTTP-date form of Retry-After (the fleet's date crate).
 chrono = { version = "0.4", default-features = false, features = ["std"] }
+futures-util = "0.3"
+# The OCI image types (index, manifest, configuration); the protocol around them is ours.
+oci-spec = { version = "0.10", default-features = false, features = ["image"] }
 regex = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "gzip"] }
+# The version the Matrix SDK's SQLite store links (mxbot-common): one libsqlite3-sys per binary.
+rusqlite = { version = "0.41", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+tokio-util = "0.7"
 toml = "1"
+tracing = "0.1"
 
 [dev-dependencies]
 proptest = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
+wiremock = "0.6"

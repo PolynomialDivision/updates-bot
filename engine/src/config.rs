@@ -350,14 +350,15 @@ impl Rules {
                 (Some(FollowKind::Commit), None) => {
                     fail("follow = \"commit\" needs a repository".into())
                 }
-                (_, Some(repository)) => {
-                    if GitHubRepo::parse(&repository.replace("{path}", "x").replace("{name}", "x"))
-                        .is_none()
-                    {
-                        fail(format!(
-                            "repository {repository:?}: only https://github.com/<owner>/<name> is supported"
-                        ));
-                    }
+                (_, Some(repository))
+                    if GitHubRepo::parse(
+                        &repository.replace("{path}", "x").replace("{name}", "x"),
+                    )
+                    .is_none() =>
+                {
+                    fail(format!(
+                        "repository {repository:?}: only https://github.com/<owner>/<name> is supported"
+                    ))
                 }
                 _ => {}
             }
