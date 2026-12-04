@@ -241,6 +241,15 @@ impl Limits {
     }
 }
 
+/// Scheme, host and port: where credentials may go.
+fn origin_of(url: &str) -> Option<String> {
+    reqwest::Url::parse(url)
+        .ok()
+        .map(|u| u.origin().ascii_serialization())
+        .filter(|o| o != "null")
+}
+
+/// The host of `url` (empty when there is none): limits and counts are per host.
 pub fn host_of(url: &str) -> String {
     reqwest::Url::parse(url)
         .ok()
@@ -324,7 +333,7 @@ impl Http {
     /// Send `request`, with retries, following redirects if it asks for that.
     pub async fn send(&self, request: Request) -> Result<Response, FetchError> {
         let mut url = request.url.clone();
-        let origin = host_of(&url);
+        let origin = origin_of(&url);
         let mut https = url.starts_with("https://");
         for _ in 0..=MAX_REDIRECTS {
             let parsed = reqwest::Url::parse(&url)
@@ -338,8 +347,8 @@ impl Http {
                 )));
             }
             https = parsed.scheme() == "https";
-            // the credentials belong to the host the request was made for
-            let authorization = (host_of(&url) == origin)
+            // the credentials belong to the origin the request was made for
+            let authorization = (origin_of(&url) == origin)
                 .then(|| request.authorization.clone())
                 .flatten();
             let response = self.with_retries(&request, &url, authorization).await?;

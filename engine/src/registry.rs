@@ -239,7 +239,10 @@ impl Registry {
                 LookupError::outage(&image.registry, format!("an invalid tag list: {e}"))
             })?;
             tags.extend(page.tags.unwrap_or_default());
-            match next_link(&response, &url, &image.registry) {
+            // a next page that cannot be followed is an incomplete list, not a short one
+            match next_link(&response, &url, &image.registry)
+                .map_err(|why| LookupError::permanent(format!("{image}: {why}")))?
+            {
                 Some(next) => url = next,
                 None => return Ok(Arc::new(tags)),
             }
@@ -632,9 +635,12 @@ pub(crate) fn fetch_error(host: &str, error: FetchError) -> LookupError {
 }
 
 /// The next page of a tag list: the `rel="next"` link, on the same host, with GHCR's `n=0`
-/// set back to the page size.
-fn next_link(response: &Response, current: &str, registry: &str) -> Option<String> {
-    let header = response.header("link")?;
+/// set back to the page size. None on the last page; an error when there is a next page
+/// this client will not follow.
+fn next_link(response: &Response, current: &str, registry: &str) -> Result<Option<String>, String> {
+    let Some(header) = response.header("link") else {
+        return Ok(None);
+    };
     let target = header.split(',').find_map(|link| {
         let (url, params) = link.split_once(';')?;
         params
@@ -646,11 +652,15 @@ fn next_link(response: &Response, current: &str, registry: &str) -> Option<Strin
                     .trim_end_matches('>')
                     .to_owned()
             })
-    })?;
-    let mut next = reqwest::Url::parse(current).ok()?.join(&target).ok()?;
+    });
+    let Some(target) = target else {
+        return Ok(None);
+    };
+    let mut next = reqwest::Url::parse(current)
+        .and_then(|base| base.join(&target))
+        .map_err(|e| format!("an unusable next-page link {target:?}: {e}"))?;
     if next.host_str() != Some(registry) {
-        tracing::warn!(%registry, link = %next, "a tag list page on another host, not followed");
-        return None;
+        return Err(format!("the next page of tags is on another host ({next})"));
     }
     let pairs: Vec<(String, String)> = next
         .query_pairs()
@@ -664,7 +674,7 @@ fn next_link(response: &Response, current: &str, registry: &str) -> Option<Strin
         })
         .collect();
     next.query_pairs_mut().clear().extend_pairs(pairs);
-    Some(next.to_string())
+    Ok(Some(next.to_string()))
 }
 
 /// `Bearer realm="…",service="…",scope="…"` → ("Bearer", {realm, service, scope}).

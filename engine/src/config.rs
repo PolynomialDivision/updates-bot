@@ -507,11 +507,22 @@ fn check_template(value: &str, patterns: &[Pattern]) -> Result<(), String> {
     Ok(())
 }
 
+/// Where and what, without the line itself: it may hold a token.
+fn toml_error(text: &str, error: &toml::de::Error) -> ConfigError {
+    let line = error
+        .span()
+        .map(|span| text[..span.start.min(text.len())].matches('\n').count() + 1);
+    let message = error.message().trim();
+    ConfigError(match line {
+        Some(line) => format!("line {line}: {message}"),
+        None => message.to_owned(),
+    })
+}
+
 impl EngineConfig {
     /// Read the configuration and compile its rules.
     pub fn from_toml(text: &str) -> Result<(EngineConfig, Rules), Vec<ConfigError>> {
-        let config: EngineConfig =
-            toml::from_str(text).map_err(|e| vec![ConfigError(e.to_string().trim().to_owned())])?;
+        let config: EngineConfig = toml::from_str(text).map_err(|e| vec![toml_error(text, &e)])?;
         let mut errors = Vec::new();
         if config.check.platform.split('/').count() != 2
             || config.check.platform.split('/').any(str::is_empty)

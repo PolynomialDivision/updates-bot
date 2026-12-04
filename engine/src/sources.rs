@@ -384,10 +384,13 @@ impl Sources {
             pages.push(body);
             match link.as_deref().and_then(next_github_link) {
                 Some(next) => url = next,
-                None => break,
+                None => return Ok(pages),
             }
         }
-        Ok(pages)
+        // a cut list could hide the newest version: no answer rather than a wrong one
+        Err(LookupError::permanent(format!(
+            "{what}: more than {MAX_PAGES} pages"
+        )))
     }
 
     /// GET with the `ETag` of the last answer; a 304 returns that answer's body. The body and
