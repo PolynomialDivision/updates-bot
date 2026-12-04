@@ -50,7 +50,7 @@ pub const COMMANDS: Commands = Commands::family(
 );
 
 /// The longest snooze.
-const MAX_SNOOZE: i64 = 365 * 86_400;
+const MAX_SNOOZE: i64 = 52 * 7 * 86_400;
 
 /// What a command is answered with. `sender`: who asked (kept with a decision).
 pub async fn answer(core: &Core, call: &Call, sender: &str) -> Result<Option<Message>> {
