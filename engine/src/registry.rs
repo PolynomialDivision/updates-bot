@@ -33,9 +33,10 @@ const ACCEPT: &str = "application/vnd.oci.image.index.v1+json, \
 
 /// Tags asked for per page (GHCR gives at most 1,000).
 const PAGE: usize = 1000;
-/// The most pages of one tag list (Renovate's limit for GHCR; immich-app's ML image had 233
-/// pages on 2026-12-04, most of them commit and pull request builds).
-const MAX_PAGES: usize = 1000;
+/// The most pages of one tag list. immich-app's ML image had 233 pages on 2026-12-04 (most of
+/// them commit and pull request builds), 305 pages for all of GHCR in one round; Renovate
+/// allows 1,000. A longer list is "unknown" with this limit as the reason, never cut short.
+pub const MAX_PAGES: usize = 400;
 /// Caps on what a registry may send.
 const MAX_TAGS_PAGE: usize = 4 * 1024 * 1024;
 const MAX_MANIFEST: usize = 4 * 1024 * 1024;
@@ -248,7 +249,7 @@ impl Registry {
             }
         }
         Err(LookupError::permanent(format!(
-            "{image}: more than {MAX_PAGES} pages of tags"
+            "{image}: the tag list is longer than {MAX_PAGES} pages, the limit per image"
         )))
     }
 

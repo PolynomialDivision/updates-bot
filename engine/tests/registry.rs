@@ -9,7 +9,7 @@ use common::*;
 use updates_engine::{
     clock::{Jitter, ManualClock},
     http::{Http, HttpOptions, Method, Recorded, Route},
-    registry::{sha256, ImageName, Platform, Registry},
+    registry::{sha256, ImageName, Platform, Registry, MAX_PAGES},
     store::Store,
     LookupError,
 };
@@ -169,6 +169,27 @@ async fn pages_are_followed_and_ghcr_n_0_is_set_back() {
         vec!["a", "b", "c"]
     );
     assert_eq!(s.recorded.calls().len(), 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_list_longer_than_the_limit_is_unknown_not_cut() {
+    // every page points at the next: the limit ends it, with a reason that says so
+    let answers = Answers::new().route(
+        Route::new(Method::Get, &tags_url(""), 200)
+            .prefix()
+            .header(
+                "link",
+                &format!(r#"</v2/{REPO}/tags/list?last=x&n=1000>; rel="next""#),
+            )
+            .body(r#"{"tags":["x"]}"#),
+    );
+    let s = setup(answers);
+    let why = permanent(s.registry.tags(&image()).await);
+    assert!(
+        why.contains(&format!("longer than {MAX_PAGES} pages")),
+        "{why}"
+    );
+    assert_eq!(s.recorded.calls().len(), MAX_PAGES);
 }
 
 #[tokio::test(start_paused = true)]
