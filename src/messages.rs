@@ -593,7 +593,7 @@ pub fn ignoring(names: &[&ComponentReport], what: &[Option<String>]) -> Message 
 
 pub fn resumed(names: &[&ComponentReport], lifted: usize) -> Message {
     note(match lifted {
-        0 => format!("Nothing was snoozed or ignored for {}.", ids(names)),
+        0 => format!("Nothing was snoozed, ignored or muted (🔕) for {}.", ids(names)),
         n => format!("Reported again: {} ({n} lifted).", ids(names)),
     })
 }

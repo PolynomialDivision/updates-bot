@@ -495,6 +495,46 @@ async fn an_admins_mute_is_learnt_also_after_downtime() {
     assert!(!now.contains("**Security**"), "{now}");
 }
 
+/// U3c: a 🔕 given by mistake is taken back with `resume`; the reaction that stays on the
+/// message is not learnt again, a 🔕 given after the resume is.
+#[tokio::test]
+async fn resume_lifts_a_mute_and_a_later_mute_counts_again() {
+    let (bench, _) = bench_with_app().await;
+    bench.at(T0 + 10 * HOUR);
+    bench.round().await;
+    bench.advisories.add("org/app", "1.1", Severity::High);
+    bench.round().await;
+    let event = bench.event_of("urgent:").await;
+    bench
+        .taps
+        .give_at(event.as_str(), ADMIN, "🔕", T0 + 11 * HOUR);
+    bench.at(T0 + 12 * HOUR);
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(!now.contains("**Security**"), "{now}");
+
+    insta::assert_snapshot!(
+        "resumed_mute",
+        bench.command(ADMIN, "!updates resume app").await
+    );
+    // the old 🔕 is still on the message: read again (every report, `!updates`), not counted
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(now.contains("**Security** (1)"), "{now}");
+    bench.restart().await;
+    let ignored = bench.command(ALICE, "!updates ignored").await;
+    assert!(ignored.contains("Nothing is snoozed or ignored."), "{ignored}");
+    // no second urgent message: it was told
+    bench.urgent_turn().await;
+    assert_eq!(bench.messages().await.len(), 2);
+
+    // a 🔕 after the resume counts
+    bench
+        .taps
+        .give_at(event.as_str(), ADMIN, "🔕", T0 + 13 * HOUR);
+    bench.at(T0 + 14 * HOUR);
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(!now.contains("**Security**"), "{now}");
+}
+
 #[tokio::test]
 async fn reading_is_for_members_changing_for_admins() {
     let (bench, _) = bench_with_app().await;

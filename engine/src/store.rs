@@ -992,7 +992,7 @@ impl Store {
             )?;
             let mut stmt = c.prepare(
                 "SELECT id, component_id, kind, version, finding_id, until, made_by, made_at
-                 FROM decisions ORDER BY component_id, id",
+                 FROM decisions WHERE kind != 'resumed' ORDER BY component_id, id",
             )?;
             let rows = stmt.query_map([], |r| {
                 let kind: String = r.get(2)?;
@@ -1017,13 +1017,41 @@ impl Store {
         })
     }
 
-    /// Lift a component's snoozes and ignores (acknowledgements stay): how many there were.
-    pub fn resume(&self, component: &str) -> Result<usize> {
+    /// Lift every decision about a component (snoozes, ignores and the 🔕 on its urgent
+    /// findings: U3c, one command for "report it again"): how many there were. When it was
+    /// resumed is kept, so that a 🔕 given before is not learnt again from the message that
+    /// still carries it ([`Store::resumed`]).
+    pub fn resume(&self, component: &str, made_by: &str, now: Timestamp) -> Result<usize> {
         self.with(|c| {
-            Ok(c.execute(
-                "DELETE FROM decisions WHERE component_id = ?1 AND kind IN ('snooze', 'ignore')",
+            let tx = c.transaction()?;
+            let lifted = tx.execute(
+                "DELETE FROM decisions WHERE component_id = ?1
+                     AND kind IN ('snooze', 'ignore', 'acknowledge')",
                 [component],
-            )?)
+            )?;
+            tx.execute(
+                "DELETE FROM decisions WHERE component_id = ?1 AND kind = 'resumed'",
+                [component],
+            )?;
+            tx.execute(
+                "INSERT INTO decisions (component_id, kind, made_by, made_at)
+                 VALUES (?1, 'resumed', ?2, ?3)",
+                params![component, made_by, now],
+            )?;
+            tx.commit()?;
+            Ok(lifted)
+        })
+    }
+
+    /// When each component was last resumed: a 🔕 from before does not count again.
+    pub fn resumed(&self) -> Result<std::collections::HashMap<String, Timestamp>> {
+        self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT component_id, MAX(made_at) FROM decisions WHERE kind = 'resumed'
+                 GROUP BY component_id",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
         })
     }
 

@@ -42,7 +42,7 @@ pub const COMMANDS: Commands = Commands::family(
         )
         .usage("<name> [version|all]")
         .admin(),
-        Spec::new("resume", "", "report it again")
+        Spec::new("resume", "", "report it again (lifts snooze, ignore and 🔕)")
             .usage("<name>")
             .admin(),
         Spec::new("help", "", "this help").aliases(&["?"]).hidden(),
@@ -86,7 +86,7 @@ pub async fn answer(core: &Core, call: &Call, sender: &str) -> Result<Option<Mes
         )),
         "snooze" => snooze(core, rest, sender, now, &times)?,
         "ignore" => ignore(core, rest, sender, now)?,
-        "resume" => resume(core, rest)?,
+        "resume" => resume(core, rest, sender, now)?,
         // `check` runs a round: [`check`], from the handler, answers when it is done
         _ => return Ok(None),
     };
@@ -203,19 +203,19 @@ fn ignore(core: &Core, rest: &str, sender: &str, now: Timestamp) -> Result<Messa
     Ok(messages::ignoring(&found, &versions))
 }
 
-fn resume(core: &Core, rest: &str) -> Result<Message> {
+fn resume(core: &Core, rest: &str, sender: &str, now: Timestamp) -> Result<Message> {
     let words: Vec<&str> = rest.split_whitespace().collect();
     let [name] = words.as_slice() else {
         return Ok(usage("resume <name>"));
     };
-    let snapshot = core.engine.snapshot(core.now())?;
+    let snapshot = core.engine.snapshot(now)?;
     let found = match targets(&snapshot.components, name) {
         Ok(found) => found,
         Err(answer) => return Ok(*answer),
     };
     let mut lifted = 0;
     for c in &found {
-        lifted += core.engine.store().resume(&c.id)?;
+        lifted += core.engine.store().resume(&c.id, sender, now)?;
     }
     Ok(messages::resumed(&found, lifted))
 }

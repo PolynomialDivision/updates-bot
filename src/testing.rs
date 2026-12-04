@@ -141,16 +141,21 @@ impl Advisories for FakeAdvisories {
 }
 
 /// Others' reactions on the bot's messages, as `/relations` answers them: (target, sender,
-/// key).
+/// key, when).
 #[derive(Clone, Default)]
-pub struct Taps(Arc<Mutex<Vec<(String, String, String)>>>);
+pub struct Taps(Arc<Mutex<Vec<(String, String, String, Timestamp)>>>);
 
 impl Taps {
+    /// A reaction given at [`T0`].
     pub fn give(&self, target: &str, sender: &str, key: &str) {
+        self.give_at(target, sender, key, T0);
+    }
+
+    pub fn give_at(&self, target: &str, sender: &str, key: &str, at: Timestamp) {
         self.0
             .lock()
             .unwrap()
-            .push((target.to_owned(), sender.to_owned(), key.to_owned()));
+            .push((target.to_owned(), sender.to_owned(), key.to_owned(), at));
     }
 }
 
@@ -164,10 +169,10 @@ impl wiremock::Respond for Taps {
             .iter()
             .enumerate()
             .filter(|(_, (target, ..))| path.contains(&format!("/relations/{target}/")))
-            .map(|(n, (target, sender, key))| {
+            .map(|(n, (target, sender, key, at))| {
                 json!({
                     "type": "m.reaction", "event_id": format!("$tap-{n}"),
-                    "room_id": ROOM, "sender": sender, "origin_server_ts": 1_796_342_400_000u64,
+                    "room_id": ROOM, "sender": sender, "origin_server_ts": at * 1000,
                     "content": {"m.relates_to": {"rel_type": "m.annotation", "event_id": target, "key": key}},
                 })
             })

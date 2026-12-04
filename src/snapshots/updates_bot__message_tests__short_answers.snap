@@ -20,9 +20,9 @@ Ignored for auth/authentik: 2026.11.2, everything.
 
 msgtype: m.notice
 --- body
-Nothing was snoozed or ignored for auth/authentik.
+Nothing was snoozed, ignored or muted (🔕) for auth/authentik.
 --- html
-<p>Nothing was snoozed or ignored for auth/authentik.</p>
+<p>Nothing was snoozed, ignored or muted (🔕) for auth/authentik.</p>
 
 =====
 

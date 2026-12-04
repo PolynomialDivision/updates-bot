@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ADMIN, \"!updates resume app\").await"
+---
+msgtype: m.notice
+--- body
+Reported again: web/app (1 lifted).
+--- html
+<p>Reported again: web/app (1 lifted).</p>

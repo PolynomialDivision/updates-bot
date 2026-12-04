@@ -402,6 +402,14 @@ impl Core {
             .flat_map(|c| c.findings.iter())
             .filter(|f| f.slot == store::Slot::Security)
             .collect();
+        // a 🔕 from before an admin's `resume` stays on the message, but no longer counts
+        let resumed = match self.engine.store().resumed() {
+            Ok(resumed) => resumed,
+            Err(error) => {
+                warn!("Could not read the resumed components: {error}");
+                return;
+            }
+        };
         let seen: HashSet<i64> = snapshot
             .decisions
             .iter()
@@ -428,19 +436,25 @@ impl Core {
                     continue;
                 }
             };
-            let tap = collected
+            let mutes: Vec<_> = collected
                 .taps
                 .iter()
                 .filter(|t| Some(&t.sender) != collected.own.as_ref())
                 .filter(|t| reaction::is_one_of(&t.key, &[MUTE]))
-                .find(|t| self.admins.contains(&t.sender));
-            let Some(tap) = tap else { continue };
+                .filter(|t| self.admins.contains(&t.sender))
+                .collect();
             for finding in waiting {
                 let Some(component) = snapshot
                     .components
                     .iter()
                     .find(|c| c.findings.iter().any(|f| f.id == finding))
                 else {
+                    continue;
+                };
+                let after = resumed.get(&component.id).copied();
+                let Some(tap) = mutes.iter().find(|t| {
+                    after.is_none_or(|after| i64::from(t.at.as_secs()) > after)
+                }) else {
                     continue;
                 };
                 let decision = NewDecision {
