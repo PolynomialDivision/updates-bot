@@ -4,7 +4,7 @@
 //! The sections follow the offer's slot, not Renovate's `change`: authentik 2026.8 →
 //! 2026.11 is a "minor" change but an upgrade into a new series (U2's review).
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet};
 
 use updates_engine::{
     check::{ComponentReport, Snapshot, Status},
@@ -12,6 +12,8 @@ use updates_engine::{
     store::{Advisory, Decision, Finding, Slot},
     versions::Change,
 };
+
+use crate::sent::{Key, Told};
 
 /// Where a line goes in the report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -55,7 +57,7 @@ pub struct Line {
     pub diverged: bool,
     pub components: BTreeSet<String>,
     pub stacks: BTreeSet<String>,
-    pub findings: Vec<i64>,
+    pub findings: Vec<Finding>,
     pub first_seen: Timestamp,
     /// Shown in no report before.
     pub new: bool,
@@ -76,7 +78,7 @@ pub struct Board {
 impl Board {
     /// The board of `snapshot` at `now`: what its decisions do not hide, `told` the findings
     /// shown before.
-    pub fn of(snapshot: &Snapshot, told: &HashSet<i64>, now: Timestamp) -> Board {
+    pub fn of(snapshot: &Snapshot, told: &Told, now: Timestamp) -> Board {
         let mut board = Board::default();
         let mut lines: BTreeMap<(Section, String, String, String, String), Line> = BTreeMap::new();
         for component in &snapshot.components {
@@ -104,8 +106,8 @@ impl Board {
                     if let Some(line) = lines.values_mut().find(|l| {
                         l.components.contains(&component.id) && l.slot == Slot::NextSeries
                     }) {
-                        line.findings.push(finding.id);
-                        line.new |= !told.contains(&finding.id);
+                        line.findings.push((*finding).clone());
+                        line.new |= !told.has(finding);
                         continue;
                     }
                 }
@@ -129,8 +131,8 @@ impl Board {
                 });
                 entry.components.insert(component.id.clone());
                 entry.stacks.insert(component.stack.clone());
-                if !entry.findings.contains(&finding.id) {
-                    entry.findings.push(finding.id);
+                if !entry.findings.iter().any(|f| f.id == finding.id) {
+                    entry.findings.push((*finding).clone());
                 }
                 entry.new |= line.new;
                 entry.urgent |= line.urgent;
@@ -148,10 +150,11 @@ impl Board {
         self.lines.iter().filter(|l| l.new).count()
     }
 
-    pub fn findings(&self) -> Vec<i64> {
+    /// The findings the board shows, as a message keeps them.
+    pub fn findings(&self) -> Vec<Key> {
         self.lines
             .iter()
-            .flat_map(|l| l.findings.iter().copied())
+            .flat_map(|l| l.findings.iter().map(Key::of))
             .collect()
     }
 
@@ -176,7 +179,7 @@ fn one_line_per_release(lines: Vec<Line>) -> Vec<Line> {
         });
         match same {
             Some(fix) => {
-                fix.findings.extend(&line.findings);
+                fix.findings.extend(line.findings);
                 fix.new |= line.new;
                 if fix.link.is_none() {
                     fix.link = line.link;
@@ -190,7 +193,7 @@ fn one_line_per_release(lines: Vec<Line>) -> Vec<Line> {
 }
 
 impl Line {
-    fn of(component: &ComponentReport, name: &str, finding: &Finding, told: &HashSet<i64>) -> Line {
+    fn of(component: &ComponentReport, name: &str, finding: &Finding, told: &Told) -> Line {
         let advisory = finding.detail.advisory.clone();
         let target = match (&advisory, finding.slot) {
             (Some(a), _) => a
@@ -226,9 +229,9 @@ impl Line {
             diverged: finding.detail.diverged,
             components: BTreeSet::from([component.id.clone()]),
             stacks: BTreeSet::from([component.stack.clone()]),
-            findings: vec![finding.id],
+            findings: vec![finding.clone()],
             first_seen: finding.first_seen,
-            new: !told.contains(&finding.id),
+            new: !told.has(finding),
             urgent: finding.is_urgent(),
         }
     }

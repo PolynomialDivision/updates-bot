@@ -513,7 +513,7 @@ async fn once(args: Args) -> Result<ExitCode> {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else if args.report {
         // nothing was told yet here: the report as the first inventory would be
-        let board = view::Board::of(&snapshot, &Default::default(), clock.now());
+        let board = view::Board::of(&snapshot, &sent::Told::default(), clock.now());
         let message = messages::report(&board, messages::Heading::First);
         println!(
             "{}",

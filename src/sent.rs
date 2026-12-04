@@ -5,8 +5,16 @@
 //! content made then and its transaction ID chosen then: a stop between the send and the
 //! next step sends it again under the same ID, and the homeserver answers with the event it
 //! has. Which findings were told is what "new" is measured against.
+//!
+//! A finding is remembered by what it is (component, slot, target), not by its row in the
+//! engine's database (U3c): the two databases can be lost or restored one without the other,
+//! and row ids would then point at other findings (something new taken as told and kept
+//! quiet, something old told again as new). By content, a finding the engine finds again
+//! after losing its database is the one told before; a finding that ended after it was told
+//! and came back (a rollback, a device that updated and has the next update) is new again.
+//! A lost `bot.sqlite` has no first inventory: the next round sends one, labelled so.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use anyhow::Result;
 use mxbot_common::{
@@ -15,7 +23,11 @@ use mxbot_common::{
     outbox::{self, sqlite::SqliteStore, Outbox, Outgoing, Policy},
     sqlite::{rusqlite::params, Db, Migrations, Options},
 };
-use updates_engine::clock::Timestamp;
+use serde::{Deserialize, Serialize};
+use updates_engine::{
+    clock::Timestamp,
+    store::{Finding, Slot},
+};
 
 static MIGRATIONS: &Migrations = &[(1, SCHEMA_V1), (2, outbox::sqlite::SCHEMA)];
 
@@ -27,16 +39,84 @@ CREATE TABLE reports (
     findings TEXT NOT NULL
 );
 CREATE TABLE told (
-    finding_id INTEGER PRIMARY KEY,
-    key        TEXT NOT NULL,
-    at         INTEGER NOT NULL
+    component_id TEXT NOT NULL,
+    slot         TEXT NOT NULL,
+    target       TEXT NOT NULL,
+    key          TEXT NOT NULL,
+    at           INTEGER NOT NULL,
+    PRIMARY KEY (component_id, slot, target)
 );
 CREATE TABLE urgent (
-    finding_id INTEGER PRIMARY KEY,
-    key        TEXT NOT NULL,
-    at         INTEGER NOT NULL
+    component_id TEXT NOT NULL,
+    slot         TEXT NOT NULL,
+    target       TEXT NOT NULL,
+    key          TEXT NOT NULL,
+    at           INTEGER NOT NULL,
+    PRIMARY KEY (component_id, slot, target)
 );
 ";
+
+/// A finding as a message showed it: component, slot and target. The same in every copy of
+/// the engine's database, which its row id is not.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Key(pub String, pub String, pub String);
+
+impl Key {
+    pub fn of(finding: &Finding) -> Key {
+        Key(
+            finding.component_id.clone(),
+            finding.slot.as_str().to_owned(),
+            finding.target.clone(),
+        )
+    }
+
+    fn with_slot(component: String, slot: Slot, target: String) -> Key {
+        Key(component, slot.as_str().to_owned(), target)
+    }
+}
+
+/// What was told, against what the engine says ended since.
+#[derive(Debug, Clone, Default)]
+pub struct Told {
+    /// When each finding was last shown.
+    at: HashMap<Key, Timestamp>,
+    /// When a finding with that key last ended.
+    ended: HashMap<Key, Timestamp>,
+}
+
+impl Told {
+    /// `at` as [`Sent::told`] or [`Sent::urgent_told`] has it, `ended` as
+    /// [`updates_engine::store::Store::ended`].
+    pub fn new(
+        at: HashMap<Key, Timestamp>,
+        ended: Vec<(String, Slot, String, Timestamp)>,
+    ) -> Told {
+        Told {
+            at,
+            ended: ended
+                .into_iter()
+                .map(|(c, slot, t, when)| (Key::with_slot(c, slot, t), when))
+                .collect(),
+        }
+    }
+
+    /// Findings shown at `at` (tests, `--once`).
+    pub fn shown(findings: impl IntoIterator<Item = Key>, at: Timestamp) -> Told {
+        Told {
+            at: findings.into_iter().map(|k| (k, at)).collect(),
+            ended: HashMap::new(),
+        }
+    }
+
+    /// Whether a message showed this finding: its key was told, and no finding with that key
+    /// ended after (this one is not one that came back).
+    pub fn has(&self, finding: &Finding) -> bool {
+        let key = Key::of(finding);
+        self.at
+            .get(&key)
+            .is_some_and(|at| self.ended.get(&key).is_none_or(|ended| ended <= at))
+    }
+}
 
 /// What a message is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -62,9 +142,9 @@ impl Kind {
 pub struct Telling {
     pub key: String,
     pub kind: Kind,
-    pub findings: Vec<i64>,
+    pub findings: Vec<Key>,
     /// Urgent findings this message counts as told at once (the first inventory's).
-    pub urgent: Vec<i64>,
+    pub urgent: Vec<Key>,
     pub message: Message,
 }
 
@@ -77,7 +157,7 @@ pub struct Sent {
 
 /// The rows of a report or urgent message.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Told {
+pub struct Report {
     pub key: String,
     pub kind: String,
     pub at: Timestamp,
@@ -119,17 +199,19 @@ impl Sent {
                     params![telling.key, telling.kind.as_str(), now, findings],
                 )? == 1;
                 if new {
-                    for id in &telling.findings {
-                        tx.execute(
-                            "INSERT OR IGNORE INTO told (finding_id, key, at) VALUES (?1, ?2, ?3)",
-                            params![id, telling.key, now],
-                        )?;
-                    }
-                    for id in &telling.urgent {
-                        tx.execute(
-                            "INSERT OR IGNORE INTO urgent (finding_id, key, at) VALUES (?1, ?2, ?3)",
-                            params![id, telling.key, now],
-                        )?;
+                    for (table, keys) in [("told", &telling.findings), ("urgent", &telling.urgent)]
+                    {
+                        for Key(component, slot, target) in keys {
+                            tx.execute(
+                                &format!(
+                                    "INSERT INTO {table} (component_id, slot, target, key, at)
+                                     VALUES (?1, ?2, ?3, ?4, ?5)
+                                     ON CONFLICT (component_id, slot, target)
+                                     DO UPDATE SET key = ?4, at = MAX(at, ?5)"
+                                ),
+                                params![component, slot, target, telling.key, now],
+                            )?;
+                        }
                     }
                     outbox::sqlite::enqueue(&tx, &outgoing)?;
                 }
@@ -143,28 +225,32 @@ impl Sent {
         Ok(new)
     }
 
-    /// Every finding a report or urgent message showed.
-    pub async fn told(&self) -> Result<HashSet<i64>> {
-        self.ids("SELECT finding_id FROM told").await
+    /// Every finding a report or urgent message showed, and when last.
+    pub async fn told(&self) -> Result<HashMap<Key, Timestamp>> {
+        self.keys("SELECT component_id, slot, target, at FROM told")
+            .await
     }
 
-    /// Every urgent finding told (at once, or in the first inventory).
-    pub async fn urgent_told(&self) -> Result<HashSet<i64>> {
-        self.ids("SELECT finding_id FROM urgent").await
+    /// Every urgent finding told (at once, or in the first inventory), and when last.
+    pub async fn urgent_told(&self) -> Result<HashMap<Key, Timestamp>> {
+        self.keys("SELECT component_id, slot, target, at FROM urgent")
+            .await
     }
 
-    async fn ids(&self, sql: &'static str) -> Result<HashSet<i64>> {
+    async fn keys(&self, sql: &'static str) -> Result<HashMap<Key, Timestamp>> {
         self.db
             .run(move |c| {
                 let mut stmt = c.prepare(sql)?;
-                let rows = stmt.query_map([], |r| r.get(0))?;
+                let rows = stmt.query_map([], |r| {
+                    Ok((Key(r.get(0)?, r.get(1)?, r.get(2)?), r.get(3)?))
+                })?;
                 Ok(rows.collect::<Result<_, _>>()?)
             })
             .await
     }
 
     /// The last report (not an urgent message), if any.
-    pub async fn last_report(&self) -> Result<Option<Told>> {
+    pub async fn last_report(&self) -> Result<Option<Report>> {
         self.db
             .run(|c| {
                 let mut stmt = c.prepare(
@@ -172,7 +258,7 @@ impl Sent {
                      ORDER BY sent_at DESC, rowid DESC LIMIT 1",
                 )?;
                 let mut rows = stmt.query_map([], |r| {
-                    Ok(Told {
+                    Ok(Report {
                         key: r.get(0)?,
                         kind: r.get(1)?,
                         at: r.get(2)?,
@@ -197,7 +283,7 @@ impl Sent {
     }
 
     /// The urgent messages that went out, with the findings each told.
-    pub async fn urgent_messages(&self) -> Result<Vec<(OwnedEventId, Vec<i64>)>> {
+    pub async fn urgent_messages(&self) -> Result<Vec<(OwnedEventId, Vec<Key>)>> {
         let keyed: Vec<(String, String)> = self
             .db
             .run(|c| {

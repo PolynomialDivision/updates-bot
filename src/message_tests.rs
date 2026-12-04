@@ -1,8 +1,6 @@
 //! The texts at their edges, from a state made by hand: nothing open, very much open, names
 //! and values from outside that are long or try to be markup, every kind of line.
 
-use std::collections::HashSet;
-
 use mxbot_common::clock::Zone;
 use updates_engine::{
     check::{ComponentReport, Pending, Snapshot, Status},
@@ -15,6 +13,7 @@ use updates_engine::{
 
 use crate::{
     messages::{self, Heading, StatusInput, Times},
+    sent::{Key, Told},
     testing::{render, DAY, T0},
     view::Board,
 };
@@ -186,8 +185,17 @@ fn house() -> Snapshot {
     snapshot(components)
 }
 
-fn told(ids: &[i64]) -> HashSet<i64> {
-    ids.iter().copied().collect()
+/// The findings with these ids as shown in a report before.
+fn told(snapshot: &Snapshot, ids: &[i64]) -> Told {
+    Told::shown(
+        snapshot
+            .components
+            .iter()
+            .flat_map(|c| &c.findings)
+            .filter(|f| ids.contains(&f.id))
+            .map(Key::of),
+        T0 - DAY,
+    )
 }
 
 fn times() -> Times {
@@ -202,17 +210,17 @@ fn shown(message: &mxbot_common::format::Message) -> String {
 fn reports_of_a_house() {
     let snapshot = house();
     // grafana and jitsi are new since the last report
-    let board = Board::of(&snapshot, &told(&[1, 2, 3, 4, 6, 10, 11, 12, 13, 30]), T0);
+    let board = Board::of(&snapshot, &told(&snapshot, &[1, 2, 3, 4, 6, 10, 11, 12, 13, 30]), T0);
     insta::assert_snapshot!(
         "report_weekly",
         shown(&messages::report(&board, Heading::Weekly))
     );
-    let first = Board::of(&snapshot, &HashSet::new(), T0);
+    let first = Board::of(&snapshot, &Told::default(), T0);
     insta::assert_snapshot!(
         "report_first",
         shown(&messages::report(&first, Heading::First))
     );
-    let all = Board::of(&snapshot, &told(&(0..40).collect::<Vec<_>>()), T0);
+    let all = Board::of(&snapshot, &told(&snapshot, &(0..40).collect::<Vec<_>>()), T0);
     insta::assert_snapshot!(
         "report_reminder",
         shown(&messages::report(&all, Heading::Reminder))
@@ -225,7 +233,7 @@ fn reports_of_a_house() {
 fn nothing_open() {
     let board = Board::of(
         &snapshot(vec![component("db/postgres", "postgres", "16")]),
-        &HashSet::new(),
+        &Told::default(),
         T0,
     );
     insta::assert_snapshot!(
@@ -259,7 +267,7 @@ fn very_much_open_is_cut_in_reports_not_in_answers() {
             )
         })
         .collect();
-    let board = Board::of(&snapshot(components), &HashSet::new(), T0);
+    let board = Board::of(&snapshot(components), &Told::default(), T0);
     let report = shown(&messages::report(&board, Heading::Weekly));
     let items = report
         .split("--- html")
@@ -311,7 +319,7 @@ fn names_and_values_from_outside_stay_text() {
         })
         .collect();
     let snapshot = snapshot(components);
-    let board = Board::of(&snapshot, &HashSet::new(), T0);
+    let board = Board::of(&snapshot, &Told::default(), T0);
     let report = shown(&messages::report(&board, Heading::Weekly));
     // the plain body shows them as they are; the HTML has them as text, no link but one
     let html = report.split("--- html").nth(1).unwrap();
@@ -323,7 +331,7 @@ fn names_and_values_from_outside_stay_text() {
     let detail = messages::component(
         &snapshot,
         &snapshot.components[0],
-        &HashSet::new(),
+        &Told::default(),
         &times(),
         T0,
     );
@@ -365,7 +373,7 @@ fn a_component_in_full() {
         shown(&messages::component(
             &snapshot,
             c,
-            &told(&[1, 2]),
+            &told(&snapshot, &[1, 2]),
             &times(),
             T0
         ))
@@ -380,7 +388,7 @@ fn a_component_in_full() {
         shown(&messages::component(
             &snapshot,
             own,
-            &told(&[30]),
+            &told(&snapshot, &[30]),
             &times(),
             T0
         ))
@@ -395,7 +403,7 @@ fn a_component_in_full() {
         shown(&messages::component(
             &snapshot,
             broken,
-            &HashSet::new(),
+            &Told::default(),
             &times(),
             T0
         ))
@@ -477,7 +485,7 @@ fn status_with_everything() {
         "ignored_full",
         shown(&messages::ignored(&snapshot, &times()))
     );
-    let board = Board::of(&snapshot, &HashSet::new(), T0);
+    let board = Board::of(&snapshot, &Told::default(), T0);
     insta::assert_snapshot!(
         "report_with_hidden",
         shown(&messages::report(&board, Heading::Weekly))

@@ -95,7 +95,7 @@ pub async fn answer(core: &Core, call: &Call, sender: &str) -> Result<Option<Mes
 
 async fn one(core: &Core, name: &str, now: Timestamp) -> Result<Message> {
     let snapshot = core.engine.snapshot(now)?;
-    let told = core.sent.told().await?;
+    let told = core.told().await?;
     let found = view::find(&snapshot.components, name);
     Ok(match found.as_slice() {
         [] => messages::unknown_name(name),

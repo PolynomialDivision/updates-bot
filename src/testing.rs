@@ -189,6 +189,8 @@ pub struct Bench {
     pub dir: TempDir,
     rules: String,
     stop: CancellationToken,
+    /// The databases the bot opens: the engine's and its own.
+    databases: Mutex<(PathBuf, PathBuf)>,
 }
 
 impl Bench {
@@ -222,8 +224,12 @@ impl Bench {
         let recorded = Arc::new(Recorded::new(Vec::new()));
         let advisories = FakeAdvisories::default();
         let stop = CancellationToken::new();
+        let databases = (
+            dir.path().join("updates.sqlite"),
+            dir.path().join("bot.sqlite"),
+        );
         let core = Arc::new(RwLock::new(Arc::new(
-            make_core(&dir, &bot, rules, &clock, &recorded, &advisories, None).await,
+            make_core(&dir, &bot, rules, &clock, &recorded, &advisories, &databases).await,
         )));
         let inbound = {
             let (core, stop) = (core.clone(), stop.clone());
@@ -250,6 +256,7 @@ impl Bench {
             dir,
             rules: rules.to_owned(),
             stop,
+            databases: Mutex::new(databases),
         };
         bench.deliver(Vec::new()).await;
         tokio::time::timeout(Duration::from_secs(5), bench.inbound.wait_caught_up())
@@ -264,12 +271,7 @@ impl Bench {
 
     /// The bot stops and starts again on the same files (its Matrix side stays).
     pub async fn restart(&self) {
-        self.restart_from(None).await;
-    }
-
-    /// [`Self::restart`] with the bot's database as `bot_db` (a copy taken earlier: a stop
-    /// between two steps).
-    pub async fn restart_from(&self, bot_db: Option<PathBuf>) {
+        let databases = self.databases.lock().unwrap().clone();
         let core = make_core(
             &self.dir,
             &self.bot,
@@ -277,10 +279,38 @@ impl Bench {
             &self.clock,
             &self.recorded,
             &self.advisories,
-            bot_db,
+            &databases,
         )
         .await;
         *self.core.write().unwrap() = Arc::new(core);
+    }
+
+    /// [`Self::restart`] with the bot's database as `bot_db` (a copy taken earlier: a stop
+    /// between two steps).
+    pub async fn restart_from(&self, bot_db: PathBuf) {
+        self.databases.lock().unwrap().1 = bot_db;
+        self.restart().await;
+    }
+
+    /// [`Self::restart`] with the engine's database lost: a new, empty one (a new file; the
+    /// old connection still has the old one).
+    pub async fn lose_engine_db(&self) {
+        let fresh = self.fresh_path("updates");
+        self.databases.lock().unwrap().0 = fresh;
+        self.restart().await;
+    }
+
+    /// [`Self::restart`] with the bot's own database lost: a new, empty one.
+    pub async fn lose_bot_db(&self) {
+        let fresh = self.fresh_path("bot");
+        self.databases.lock().unwrap().1 = fresh;
+        self.restart().await;
+    }
+
+    fn fresh_path(&self, name: &str) -> PathBuf {
+        self.dir
+            .path()
+            .join(format!("{name}-{}.sqlite", TransactionId::new()))
     }
 
     /// The bot's database copied as it is now.
@@ -289,9 +319,8 @@ impl Bench {
             .dir
             .path()
             .join(format!("copy-{}.sqlite", TransactionId::new()));
-        let conn =
-            mxbot_common::sqlite::rusqlite::Connection::open(self.dir.path().join("bot.sqlite"))
-                .unwrap();
+        let current = self.databases.lock().unwrap().1.clone();
+        let conn = mxbot_common::sqlite::rusqlite::Connection::open(current).unwrap();
         conn.execute("VACUUM INTO ?1", [copy.to_str().unwrap()])
             .unwrap();
         copy
@@ -492,7 +521,7 @@ async fn make_core(
     clock: &Arc<ManualClock>,
     recorded: &Arc<Recorded>,
     advisories: &FakeAdvisories,
-    bot_db: Option<PathBuf>,
+    (engine_db, bot_db): &(PathBuf, PathBuf),
 ) -> Core {
     let (config, rules) = EngineConfig::from_toml(rules).unwrap();
     let http = Http::recorded(
@@ -507,12 +536,11 @@ async fn make_core(
         clock.clone(),
         Arc::new(Jitter::seeded(1)),
     );
-    let store = Arc::new(Store::open(&dir.path().join("updates.sqlite")).unwrap());
+    let store = Arc::new(Store::open(engine_db).unwrap());
     let engine =
         Engine::new(&config, rules, http, store).with_advisories(Arc::new(advisories.clone()));
     // a copy is opened where it is: the old connection still has the file
-    let bot_db = bot_db.unwrap_or_else(|| dir.path().join("bot.sqlite"));
-    let sent = Sent::open(&bot_db).await.unwrap();
+    let sent = Sent::open(bot_db).await.unwrap();
     Core::new(CoreParts {
         engine,
         sent,

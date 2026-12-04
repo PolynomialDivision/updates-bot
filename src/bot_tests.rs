@@ -232,13 +232,99 @@ async fn a_stop_between_sending_and_recording_sends_nothing_twice() {
 
     // started again from that state: the message goes again under its key, the server
     // answers with the event it made, the room has it once
-    bench.restart_from(Some(before_send)).await;
+    bench.restart_from(before_send).await;
     bench.deliver_outbox().await;
     assert_eq!(bench.puts().await, 2);
     assert_eq!(bench.messages().await.len(), 1);
     // and the decision is not taken again
     bench.round().await;
     assert_eq!(bench.messages().await.len(), 1);
+}
+
+/// U3c: the engine's database lost, the bot's kept. The new database numbers its findings
+/// from 1 again, a new component's first (one check at a time, in the order of the ids):
+/// numbered, the bot took that new finding as told and the old upgrade as new.
+#[tokio::test]
+async fn a_new_engine_database_keeps_what_was_told_and_what_is_new_apart() {
+    let bench = Bench::with_rules("[check]\nparallel = 1\n").await;
+    let (answers, digests) = registry(&[
+        ("org/app", &["1.0", "1.1", "2.0"]),
+        ("library/postgres", &["16.4"]),
+        ("org/tool", &["1.0", "1.1"]),
+    ]);
+    bench.answer(&answers);
+    bench.stack(
+        "web",
+        json!([
+            pin("web/app", "org/app", "1.0", &digests),
+            pin("web/postgres", "library/postgres", "16.4", &digests),
+        ]),
+    );
+    bench.round().await;
+    assert_eq!(bench.messages().await.len(), 1);
+
+    bench.lose_engine_db().await;
+    bench.stack(
+        "api",
+        json!([pin("api/tool", "org/tool", "1.0", &digests)]),
+    );
+    bench.at(T0 + DAY);
+    bench.round().await;
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Done);
+    let rendered = bench.rendered().await;
+    assert_eq!(rendered.len(), 2);
+    let report = &rendered[1];
+    assert!(report.contains("tool 1.0 → 1.1 · [notes]"), "{report}");
+    assert!(report.contains("1.1) · new\n"), "{report}");
+    assert_eq!(report.split("--- html").next().unwrap().matches("· new").count(), 1, "{report}");
+    insta::assert_snapshot!("weekly_after_a_new_engine_database", report);
+}
+
+/// U3c: the bot's database lost, the engine's kept: the next round says so with a first
+/// inventory, and then nothing is new.
+#[tokio::test]
+async fn a_new_bot_database_sends_a_first_inventory_again() {
+    let (bench, _) = bench_with_app().await;
+    bench.round().await;
+    bench.lose_bot_db().await;
+    bench.at(T0 + DAY);
+    bench.round().await;
+    let messages = bench.messages().await;
+    assert_eq!(messages.len(), 2);
+    assert!(
+        messages[1].starts_with("**Software updates** · first inventory · 2 open"),
+        "{}",
+        messages[1]
+    );
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Skipped);
+}
+
+/// A finding told, ended (installed), then back (a rollback): new again.
+#[tokio::test]
+async fn a_finding_that_ended_and_came_back_is_new() {
+    let (bench, digests) = bench_with_app().await;
+    bench.round().await;
+    let pins = |app: &str| {
+        json!([
+            pin("web/app", "org/app", app, &digests),
+            pin("web/postgres", "library/postgres", "16.4", &digests),
+        ])
+    };
+    bench.stack("web", pins("1.1"));
+    bench.at(T0 + DAY);
+    bench.round().await;
+    bench.stack("web", pins("1.0"));
+    bench.at(T0 + 2 * DAY);
+    bench.round().await;
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Done);
+    let report = &bench.messages().await[1];
+    assert!(report.contains("app 1.0 → 1.1 · [notes]"), "{report}");
+    assert!(report.contains("1.1) · new"), "{report}");
+    // the upgrade never ended: told
+    assert!(!report.contains("2.0) · new"), "{report}");
 }
 
 #[tokio::test]

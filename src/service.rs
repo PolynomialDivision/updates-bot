@@ -40,7 +40,7 @@ use updates_engine::{
 use crate::{
     messages::{self, Heading},
     metrics::Metrics,
-    sent::{Kind, Sent, Telling},
+    sent::{Key, Kind, Sent, Telling, Told},
     view::{self, Board},
 };
 
@@ -156,11 +156,24 @@ impl Core {
     }
 
     /// The board now: what is open and not hidden, new against what was told.
-    pub async fn board(&self, now: Timestamp) -> Result<(Snapshot, Board, HashSet<i64>)> {
+    pub async fn board(&self, now: Timestamp) -> Result<(Snapshot, Board, Told)> {
         let snapshot = self.engine.snapshot(now)?;
-        let told = self.sent.told().await?;
+        let told = self.told().await?;
         let board = Board::of(&snapshot, &told, now);
         Ok((snapshot, board, told))
+    }
+
+    /// What the reports and urgent messages showed, against what ended since.
+    pub async fn told(&self) -> Result<Told> {
+        Ok(Told::new(self.sent.told().await?, self.engine.store().ended()?))
+    }
+
+    /// What the urgent messages (and the first inventory) showed as urgent.
+    async fn urgent_told(&self) -> Result<Told> {
+        Ok(Told::new(
+            self.sent.urgent_told().await?,
+            self.engine.store().ended()?,
+        ))
     }
 
     pub fn last_summary(&self) -> Option<Summary> {
@@ -236,7 +249,7 @@ impl Core {
             .lines
             .iter()
             .filter(|l| l.urgent)
-            .flat_map(|l| l.findings.iter().copied())
+            .flat_map(|l| l.findings.iter().map(Key::of))
             .collect();
         let telling = Telling {
             key: FIRST.to_owned(),
@@ -257,19 +270,22 @@ impl Core {
             return Ok(());
         }
         let (_, board, _) = self.board(now).await?;
-        let done = self.sent.urgent_told().await?;
+        let done = self.urgent_told().await?;
         let lines: Vec<_> = board
             .lines
             .iter()
-            .filter(|l| l.urgent && l.findings.iter().any(|f| !done.contains(f)))
+            .filter(|l| l.urgent && l.findings.iter().any(|f| !done.has(f)))
             .collect();
         if lines.is_empty() {
             return Ok(());
         }
-        let findings: Vec<i64> = lines.iter().flat_map(|l| l.findings.clone()).collect();
-        let ids: Vec<String> = findings.iter().map(ToString::to_string).collect();
+        let findings: Vec<Key> = lines
+            .iter()
+            .flat_map(|l| l.findings.iter().map(Key::of))
+            .collect();
+        // the time makes it unique: the same findings may end and come back
         let telling = Telling {
-            key: format!("urgent:{}", ids.join(",")),
+            key: format!("urgent:{now}"),
             kind: Kind::Urgent,
             findings: findings.clone(),
             urgent: findings,
@@ -380,12 +396,11 @@ impl Core {
         };
         // the 🔕 covers the security findings; an update to the same release that the message
         // showed with them stays in the reports like any other
-        let open: HashSet<i64> = snapshot
+        let open: Vec<&store::Finding> = snapshot
             .components
             .iter()
             .flat_map(|c| c.findings.iter())
             .filter(|f| f.slot == store::Slot::Security)
-            .map(|f| f.id)
             .collect();
         let seen: HashSet<i64> = snapshot
             .decisions
@@ -395,10 +410,13 @@ impl Core {
                 _ => None,
             })
             .collect();
-        for (event, findings) in messages {
-            let waiting: Vec<i64> = findings
-                .into_iter()
-                .filter(|f| open.contains(f) && !seen.contains(f))
+        for (event, keys) in messages {
+            // the message's findings as the engine has them now (by content: a message told
+            // before the engine's database was replaced still means its findings)
+            let waiting: Vec<i64> = open
+                .iter()
+                .filter(|f| keys.contains(&Key::of(f)) && !seen.contains(&f.id))
+                .map(|f| f.id)
                 .collect();
             if waiting.is_empty() {
                 continue;

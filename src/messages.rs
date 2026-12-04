@@ -1,8 +1,6 @@
 //! Every text the bot sends. Values from outside (tags, names, reasons, URLs) only ever go in
 //! as text through `format::Text`, never as markup.
 
-use std::collections::HashSet;
-
 use chrono::{DateTime, Utc};
 use mxbot_common::{
     clock::Zone,
@@ -15,7 +13,10 @@ use updates_engine::{
     versions::Change,
 };
 
-use crate::view::{self, Board, Line, Section};
+use crate::{
+    sent::Told,
+    view::{self, Board, Line, Section},
+};
 
 /// Lines a report shows at most (section titles and items); the rest is "and n more".
 pub const MAX_LINES: usize = 25;
@@ -229,7 +230,7 @@ impl Times {
 pub fn component(
     snapshot: &Snapshot,
     c: &ComponentReport,
-    told: &HashSet<i64>,
+    told: &Told,
     times: &Times,
     now: Timestamp,
 ) -> Message {
@@ -295,7 +296,7 @@ pub fn component(
         }
         if hidden {
             text = text.push(" · hidden");
-        } else if !told.contains(&f.id) {
+        } else if !told.has(f) {
             text = text.push(" · new");
         }
     }

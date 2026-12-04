@@ -796,6 +796,28 @@ impl Store {
         )
     }
 
+    /// When a finding of each (component, slot, target) last ended: what a reader keyed by
+    /// content instead of by row id (the bot's record of what it told) needs to tell a finding
+    /// that came back from the one it told.
+    pub fn ended(&self) -> Result<Vec<(String, Slot, String, Timestamp)>> {
+        self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT component_id, slot, target, MAX(resolved_at) FROM findings
+                 WHERE resolved_at IS NOT NULL GROUP BY component_id, slot, target",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                let slot: String = r.get(1)?;
+                Ok((
+                    r.get(0)?,
+                    Slot::parse(&slot).unwrap_or(Slot::Update),
+                    r.get(2)?,
+                    r.get(3)?,
+                ))
+            })?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+    }
+
     /// Every finding of a component, ended ones too, oldest first.
     pub fn history(&self, component: &str) -> Result<Vec<Finding>> {
         self.findings_where("component_id = ?1", Some(component))
