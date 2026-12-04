@@ -4,13 +4,12 @@ expression: "shown(&messages::report(&all, Heading::Reminder))"
 ---
 msgtype: m.text
 --- body
-**Software updates** · reminder · 8 open
+**Software updates** · reminder · 7 open
 
 **Security** (1)
 - authentik 2026.8.7 → 2026.8.9 · GHSA-xxxx-xxxx-xxxx, high · [advisory](https://github.com/goauthentik/authentik/security/advisories/GHSA-xxxx-xxxx-xxxx)
 
-**With the next update run** (4)
-- authentik 2026.8.7 → 2026.8.9 · [notes](https://github.com/example/app/releases/tag/2026.8.9)
+**With the next update run** (3)
 - grafana 13.3.2 → 13.3.4 · [notes](https://github.com/example/app/releases/tag/13.3.4)
 - jitsi stable-11509-1 → stable-11510 · [notes](https://github.com/example/app/releases/tag/stable-11510) · ×4
 - postgres 19.0-alpine · rebuilt · 4 stacks
@@ -23,14 +22,13 @@ Behind their branch: calendar-bot 3 commits
 
 1 could not be checked · `!updates status`
 --- html
-<p><strong>Software updates</strong> · reminder · 8 open</p>
+<p><strong>Software updates</strong> · reminder · 7 open</p>
 <p><strong>Security</strong> (1)</p>
 <ul>
 <li>authentik 2026.8.7 → 2026.8.9 · GHSA-xxxx-xxxx-xxxx, high · <a href="https://github.com/goauthentik/authentik/security/advisories/GHSA-xxxx-xxxx-xxxx">advisory</a></li>
 </ul>
-<p><strong>With the next update run</strong> (4)</p>
+<p><strong>With the next update run</strong> (3)</p>
 <ul>
-<li>authentik 2026.8.7 → 2026.8.9 · <a href="https://github.com/example/app/releases/tag/2026.8.9">notes</a></li>
 <li>grafana 13.3.2 → 13.3.4 · <a href="https://github.com/example/app/releases/tag/13.3.4">notes</a></li>
 <li>jitsi stable-11509-1 → stable-11510 · <a href="https://github.com/example/app/releases/tag/stable-11510">notes</a> · ×4</li>
 <li>postgres 19.0-alpine · rebuilt · 4 stacks</li>

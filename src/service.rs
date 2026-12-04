@@ -33,7 +33,7 @@ use tracing::{info, warn};
 use updates_engine::{
     check::{Snapshot, Status},
     clock::{Clock, Timestamp},
-    store::{Decided, NewDecision},
+    store::{self, Decided, NewDecision},
     Engine, RoundReport,
 };
 
@@ -366,10 +366,14 @@ impl Core {
         let Ok(snapshot) = self.engine.snapshot(now) else {
             return;
         };
+        // the 🔕 covers the security findings; an update to the same release that the message
+        // showed with them stays in the reports like any other
         let open: HashSet<i64> = snapshot
             .components
             .iter()
-            .flat_map(|c| c.findings.iter().map(|f| f.id))
+            .flat_map(|c| c.findings.iter())
+            .filter(|f| f.slot == store::Slot::Security)
+            .map(|f| f.id)
             .collect();
         let seen: HashSet<i64> = snapshot
             .decisions

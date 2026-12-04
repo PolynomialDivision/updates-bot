@@ -453,7 +453,7 @@ async fn names_that_mean_several_none_or_nonsense() {
         ("!updates snooze app 99999w", "duration_huge"),
         ("!updates snooze app", "snooze_usage"),
         ("!updates resume", "resume_usage"),
-        ("!updates ignore db/postgres", "ignore_nothing_open"),
+        ("!updates ignore web/postgres", "ignore_nothing_open"),
     ] {
         insta::assert_snapshot!(name, bench.command(ADMIN, body).await);
     }

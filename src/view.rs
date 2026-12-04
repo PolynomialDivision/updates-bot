@@ -137,7 +137,7 @@ impl Board {
                 entry.first_seen = entry.first_seen.min(line.first_seen);
             }
         }
-        board.lines = lines.into_values().collect();
+        board.lines = one_line_per_release(lines.into_values().collect());
         board
             .lines
             .sort_by(|a, b| (a.section, !a.new, &a.name).cmp(&(b.section, !b.new, &b.name)));
@@ -158,6 +158,35 @@ impl Board {
     pub fn in_section(&self, section: Section) -> Vec<&Line> {
         self.lines.iter().filter(|l| l.section == section).collect()
     }
+}
+
+/// A security fix and the update to the same release are one line, under Security.
+fn one_line_per_release(lines: Vec<Line>) -> Vec<Line> {
+    let (mut security, rest): (Vec<Line>, Vec<Line>) = lines
+        .into_iter()
+        .partition(|l| l.section == Section::Security);
+    let mut kept = Vec::new();
+    for line in rest {
+        let same = security.iter_mut().find(|s| {
+            !s.target.is_empty()
+                && s.name == line.name
+                && s.installed == line.installed
+                && s.target == line.target
+                && s.components == line.components
+        });
+        match same {
+            Some(fix) => {
+                fix.findings.extend(&line.findings);
+                fix.new |= line.new;
+                if fix.link.is_none() {
+                    fix.link = line.link;
+                }
+            }
+            None => kept.push(line),
+        }
+    }
+    security.extend(kept);
+    security
 }
 
 impl Line {
