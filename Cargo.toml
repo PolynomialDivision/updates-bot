@@ -16,4 +16,13 @@ members = ["engine"]
 default-members = [".", "engine"]
 
 [dependencies]
+anyhow = "1"
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal", "time"] }
+tokio-util = "0.7"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 updates-engine = { path = "engine" }
+
+[dev-dependencies]
+tempfile = "3"
