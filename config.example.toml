@@ -49,8 +49,10 @@ platform = "linux/amd64"
 # username = "someone"
 # password = "an access token"
 
-# Rules (contract 2), the first match per setting wins: how versions are read, which series,
-# what is grouped. Examples:
+# Rules (contract 2): how versions are read, which series, what is grouped. Every rule that
+# matches applies, in order, and a later one overrides an earlier one setting by setting (as
+# Renovate's packageRules do): put the general rules first, the exceptions after them.
+# Examples:
 [[rules]]  # these migrate their data on start: an upgrade is a decision
 match = ["docker.io/library/postgres", "ghcr.io/example/app"]
 stateful = true

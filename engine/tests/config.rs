@@ -77,6 +77,27 @@ notes = "built here"
     assert!(rules.resolve("docker.io/other/bot-a").follow.is_none());
 }
 
+/// The order decides, not how specific a pattern is: the example config once said "the first
+/// match per setting wins" (U3b's review), which is the opposite.
+#[test]
+fn a_later_rule_overrides_an_earlier_more_specific_one() {
+    let text = r#"
+[[rules]]
+match = ["lscr.io/linuxserver/nextcloud"]
+stateful = true
+notes = "the exact name"
+
+[[rules]]
+match = ["lscr.io/linuxserver/**"]
+stateful = false
+"#;
+    let (_, rules) = EngineConfig::from_toml(text).unwrap();
+    let nextcloud = rules.resolve("lscr.io/linuxserver/nextcloud");
+    assert!(!nextcloud.stateful, "the later rule wins");
+    // a setting the later rule does not name stays as the earlier one set it
+    assert_eq!(nextcloud.notes.as_deref(), Some("the exact name"));
+}
+
 #[test]
 fn every_rejected_rule_says_what_and_where() {
     let cases: &[(&str, &str)] = &[
