@@ -49,8 +49,10 @@ house's worth of images may leave some notes out; nothing else changes.
 | `/app/store` | the Matrix store, `updates.sqlite` (findings, decisions), `bot.sqlite` (what was told, the outbox), `schedule.json` | read-write |
 | `/app/status` | the status file (`MXBOT_STATUS_FILE=/app/status/status.json`) | read-write |
 
-Keep `/app/store` in the backup as one unit: `bot.sqlite` without `updates.sqlite` would
-make findings look new again.
+Keep `/app/store` in the backup. The two databases do not depend on each other's row ids:
+a lost or older `updates.sqlite` loses snoozes, ignores and the cache (a 🔕 is read again
+from its message), and the findings come back with the next round as they were told; a lost
+`bot.sqlite` makes the next round send a first inventory again.
 
 ## Step 5: Try a round without Matrix
 

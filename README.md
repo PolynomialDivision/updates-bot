@@ -48,8 +48,12 @@ Behind their branch: calendar-bot 3 commits
 1 could not be checked · `!updates status`
 ```
 
-"New" is a finding no earlier message showed. Snoozed and ignored findings are left out
-and counted in the footer; what could not be checked is only counted there.
+"New" is a finding no earlier message showed. The bot remembers a finding by component,
+slot and target, not by its row in the engine's database: either database may be lost or
+restored alone without hiding something new or telling something old as new (a lost
+`bot.sqlite` gives a first inventory again). A finding that ended (installed, gone) and
+comes back is new again. Snoozed and ignored findings are left out and counted in the
+footer; what could not be checked is only counted there.
 
 ## Commands
 
@@ -61,12 +65,13 @@ and counted in the footer; what could not be checked is only counted there.
 | `!updates check [name]` | admins | a round now (one at a time) |
 | `!updates snooze <name> <duration>` | admins | not in reports until then (`7d`, `4w`) |
 | `!updates ignore <name> [version\|all]` | admins | never report this version, or the component |
-| `!updates resume <name>` | admins | report it again |
+| `!updates resume <name>` | admins | report it again (lifts snooze, ignore and 🔕) |
 
 A name is a component key (`stack/service`), an image, its last segment, a group or a
 stack; a change must name exactly one release. An urgent finding breaks through a snooze
 or a version ignore. An admin's 🔕 on an urgent message means "seen, no more reminders"
-(read again after the bot was away). Decisions are kept in the engine database and show in
+(read again after the bot was away); `resume` takes it back, and a 🔕 given before the
+resume does not count again. Decisions are kept in the engine database and show in
 `--once` too.
 
 ## Metrics
