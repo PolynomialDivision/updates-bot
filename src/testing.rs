@@ -522,6 +522,7 @@ async fn make_core(
         zone: Zone::UTC,
         reminder_weeks: 4,
         urgent_hours: (TimeOfDay::new(8, 0), TimeOfDay::new(22, 0)),
+        interval: Duration::from_secs(6 * 3600),
         client: Some(bot.client.clone()),
         admins: bot.admins(),
         metrics: None,

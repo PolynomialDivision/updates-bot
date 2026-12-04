@@ -72,8 +72,8 @@ pub async fn answer(core: &Core, call: &Call, sender: &str) -> Result<Option<Mes
         "status" => {
             let snapshot = core.engine.snapshot(now)?;
             messages::status(&StatusInput {
+                next_round: core.next_round(snapshot.last_round.as_ref(), now),
                 snapshot: &snapshot,
-                next_round: core.next_round(),
                 times: &times,
             })
         }

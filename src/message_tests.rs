@@ -469,7 +469,7 @@ fn status_with_everything() {
     ];
     let message = messages::status(&StatusInput {
         snapshot: &snapshot,
-        next_round: Some(T0 + 6 * 3600),
+        next_round: T0 + 6 * 3600,
         times: &times(),
     });
     insta::assert_snapshot!("status_full", shown(&message));

@@ -386,7 +386,7 @@ pub fn unknown_name(name: &str) -> Message {
 /// What `!updates status` says.
 pub struct StatusInput<'a> {
     pub snapshot: &'a Snapshot,
-    pub next_round: Option<Timestamp>,
+    pub next_round: Timestamp,
     pub times: &'a Times,
 }
 
@@ -420,9 +420,7 @@ pub fn status(input: &StatusInput<'_>) -> Message {
         }
         None => text.push("No round yet"),
     };
-    if let Some(next) = next_round {
-        text = text.push(format!(" · next about {}", times.at(*next)));
-    }
+    text = text.push(format!(" · next about {}", times.at(*next_round)));
     let mut counts = Vec::new();
     // stacks that are not deployed have a line of their own below
     for state in view::STATES.iter().filter(|s| **s != "absent") {

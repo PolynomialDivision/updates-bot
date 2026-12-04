@@ -33,7 +33,7 @@ use tracing::{info, warn};
 use updates_engine::{
     check::{Snapshot, Status},
     clock::{Clock, Timestamp},
-    store::{self, Decided, NewDecision},
+    store::{self, Decided, NewDecision, RoundRow},
     Engine, RoundReport,
 };
 
@@ -61,6 +61,8 @@ pub struct Core {
     pub zone: Zone,
     pub reminder_weeks: u32,
     pub urgent_hours: (TimeOfDay, TimeOfDay),
+    /// Between two rounds (the loop varies it by a tenth).
+    pub interval: std::time::Duration,
     /// Reads the reactions on urgent messages (`None`: no Matrix, `--once`).
     pub client: Option<Client>,
     pub admins: HashSet<OwnedUserId>,
@@ -118,6 +120,7 @@ pub struct CoreParts {
     pub zone: Zone,
     pub reminder_weeks: u32,
     pub urgent_hours: (TimeOfDay, TimeOfDay),
+    pub interval: std::time::Duration,
     pub client: Option<Client>,
     pub admins: HashSet<OwnedUserId>,
     pub metrics: Option<Metrics>,
@@ -134,6 +137,7 @@ impl Core {
             zone: parts.zone,
             reminder_weeks: parts.reminder_weeks,
             urgent_hours: parts.urgent_hours,
+            interval: parts.interval,
             client: parts.client,
             admins: parts.admins,
             metrics: parts.metrics,
@@ -167,8 +171,16 @@ impl Core {
         *self.next.lock().unwrap_or_else(|e| e.into_inner()) = at;
     }
 
-    pub fn next_round(&self) -> Option<Timestamp> {
-        *self.next.lock().unwrap_or_else(|e| e.into_inner())
+    /// When the next round starts: the round loop's plan while it lies ahead, else (a round
+    /// running, or no plan yet after a start) `interval` after the last round began, and at
+    /// the earliest in two minutes, as the loop would plan it.
+    pub fn next_round(&self, last: Option<&RoundRow>, now: Timestamp) -> Timestamp {
+        let planned = *self.next.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(at) = planned.filter(|at| *at > now) {
+            return at;
+        }
+        let due = last.map_or(now, |r| r.started_at + self.interval.as_secs() as i64);
+        due.max(now + 120)
     }
 
     /// Wait for a round that runs to end (the stop's last step).

@@ -239,6 +239,7 @@ async fn run_bot(path: PathBuf) -> Result<()> {
         zone,
         reminder_weeks: updates.reminder_weeks,
         urgent_hours: updates.urgent_hours,
+        interval: updates.interval,
         client: Some(bot.client.clone()),
         admins: bot.admins(),
         metrics: Some(metrics::Metrics::new()),

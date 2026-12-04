@@ -5,7 +5,7 @@ expression: "bench.command(ALICE, \"!updates status\").await"
 msgtype: m.notice
 --- body
 **Status**  
-Last round 2026-12-04 00:00  
+Last round 2026-12-04 00:00 · next about 2026-12-04 06:00  
 2 components: 1 current, 1 upgrade
 
 **Sources**
@@ -13,7 +13,7 @@ Last round 2026-12-04 00:00
 - registry.example ok
 --- html
 <p><strong>Status</strong><br />
-Last round 2026-12-04 00:00<br />
+Last round 2026-12-04 00:00 · next about 2026-12-04 06:00<br />
 2 components: 1 current, 1 upgrade</p>
 <p><strong>Sources</strong></p>
 <ul>

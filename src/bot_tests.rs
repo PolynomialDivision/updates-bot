@@ -434,6 +434,29 @@ async fn reading_is_for_members_changing_for_admins() {
 }
 
 #[tokio::test]
+async fn status_names_the_next_round() {
+    let (bench, _) = bench_with_app().await;
+    // no round yet: the loop starts one two minutes after the start
+    let status = bench.command(ALICE, "!updates status").await;
+    assert!(
+        status.contains("No round yet · next about 2026-12-04 00:02"),
+        "{status}"
+    );
+    // a round: the interval after its start (the bench has no round loop to plan one)
+    bench.round().await;
+    let status = bench.command(ALICE, "!updates status").await;
+    assert!(status.contains("next about 2026-12-04 06:00"), "{status}");
+    // the loop's plan, jitter and all, once it made one
+    bench.core().set_next_round(Some(T0 + 5 * HOUR + 50 * 60));
+    let status = bench.command(ALICE, "!updates status").await;
+    assert!(status.contains("next about 2026-12-04 05:50"), "{status}");
+    // past the plan (its round runs, or is overdue): soon
+    bench.at(T0 + 6 * HOUR + 5 * 60);
+    let status = bench.command(ALICE, "!updates status").await;
+    assert!(status.contains("next about 2026-12-04 06:07"), "{status}");
+}
+
+#[tokio::test]
 async fn names_that_mean_several_none_or_nonsense() {
     let (bench, _) = bench_with_app().await;
     bench.round().await;
