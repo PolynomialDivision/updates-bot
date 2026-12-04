@@ -531,9 +531,17 @@ pub fn propose<'a>(
         }
     };
     let own_series = series_of(&installed);
+    // Equal versions under different tags (`16` and `v16`): the one written like the
+    // installed tag, then the greater string, so that the registry's order does not decide.
+    let v_style = current.starts_with('v');
     let newest = |items: &mut dyn Iterator<Item = &(&str, Version)>| -> Option<Candidate> {
         items
-            .max_by(|(_, a), (_, b)| scheme.compare(a, b))
+            .max_by(|(ta, a), (tb, b)| {
+                scheme.compare(a, b).then_with(|| {
+                    (ta.starts_with('v') == v_style, *ta)
+                        .cmp(&(tb.starts_with('v') == v_style, *tb))
+                })
+            })
             .map(|(tag, v)| Candidate {
                 tag: (*tag).to_owned(),
                 change: change(&installed, v),

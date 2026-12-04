@@ -1,0 +1,55 @@
+codeberg.org/forgejo/forgejo 17.0.2-rootless: current
+crowdsecurity/crowdsec v1.8.2: current
+dock.mau.dev/mautrix/signal v0.2611.0: current
+dock.mau.dev/mautrix/telegram v0.2611.0: current
+dock.mau.dev/mautrix/whatsapp v0.2611.0: current
+docker.io/codewithcj/sparkyfitness v1.13.2: current
+docker.io/codewithcj/sparkyfitness_garmin v1.13.2: current
+docker.io/codewithcj/sparkyfitness_server v1.13.2: current
+docker.io/library/alpine 3.24.4: update 3.25.0 (minor)
+docker.io/library/caddy 2.11.9: current
+docker.io/library/caddy 2.11.9-builder: current
+docker.io/library/nextcloud 35.0.3-fpm: current
+docker.io/library/nginx 1.31.10-alpine: current
+docker.io/library/postgres 19.0-alpine: current
+docker.io/library/redis 8.12.0-alpine: update 8.12.1-alpine (patch)
+docker.io/library/rust 1.100.1-alpine: current
+docker.io/nextcloud/aio-imaginary 20261202_125732: current
+docker.io/outlinewiki/outline 1.13.0: current
+docker.io/restic/restic 0.20.0: current
+docker.io/utkuozdemir/nvidia_gpu_exporter 2.0.0: current
+docker.io/valkey/valkey 9: current
+docker.io/vaultwarden/server 1.37.5: current
+etherpad/etherpad 3.3.22: current
+ghcr.io/goauthentik/server 2026.8.7: upgrade 2026.11.0 (minor)
+ghcr.io/google/cadvisor v0.61.1: current
+ghcr.io/immich-app/immich-machine-learning v3.4.2: current
+ghcr.io/immich-app/immich-server v3.4.2: current
+ghcr.io/immich-app/postgres 16-vectorchord0.4.3-pgvectors0.2.0: current
+ghcr.io/jitsi/jicofo stable-11509-1: update stable-11509-2 (minor)
+ghcr.io/jitsi/jvb stable-11509-1: update stable-11509-2 (minor)
+ghcr.io/jitsi/prosody stable-11509-1: update stable-11509-2 (minor)
+ghcr.io/jitsi/web stable-11509-1: update stable-11509-2 (minor)
+ghcr.io/marcelcoding/jitsi-openid 2.1.0: current
+ghcr.io/matrix-construct/tuwunel v2.1.0: current
+ghcr.io/nextcloud-releases/office-documentserver v9.3.8: current
+ghcr.io/unpoller/unpoller v5.10.2: update v5.12.0 (minor)
+grafana/grafana 13.3.2: current
+grafana/loki 3.7.11: current
+headscale/headscale v0.29.8: current
+jellyfin/jellyfin 12.4: current
+lscr.io/linuxserver/mariadb 11.8.10-r0-ls243: current
+lscr.io/linuxserver/nextcloud 35.0.3-ls5: current
+lscr.io/linuxserver/speedtest-tracker v1.15.3-ls185: current
+lscr.io/linuxserver/unifi-network-application 10.6.109-ls157: current
+mcr.microsoft.com/dotnet/sdk 10.0.402: update 10.0.404 (patch) · upgrade 11.0.100 (major)
+mongo 9.0: current
+plexinc/pms-docker 1.43.6.11212-fa660d0cd: current
+prom/prometheus v3.16.0: current
+prom/snmp-exporter v0.31.0: current
+quay.io/prometheus/blackbox-exporter v0.29.1: current
+quay.io/prometheus/node-exporter v1.13.1: current
+quay.io/prometheuscommunity/smartctl-exporter v0.15.0: current
+stirlingtools/stirling-pdf 3.5.0: current
+tailscale/tailscale v1.106.3: update v1.106.4 (patch)
+vectorim/element-web v1.12.36: current

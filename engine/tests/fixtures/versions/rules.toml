@@ -1,0 +1,63 @@
+# The rules of the version snapshot: house-infra's renovate.json and update_all.py by hand
+# (the household's own images left out).
+
+[check]
+platform = "linux/amd64"
+
+[[rules]]  # Stateful services migrate data on start
+match = ["lscr.io/linuxserver/nextcloud", "docker.io/library/nextcloud", "nextcloud", "linuxserver/mariadb",
+         "lscr.io/linuxserver/mariadb", "redis", "mongo", "docker.io/library/postgres", "ghcr.io/goauthentik/server",
+         "ghcr.io/immich-app/postgres", "ghcr.io/matrix-construct/tuwunel", "lscr.io/linuxserver/unifi-network-application",
+         "dock.mau.dev/mautrix/signal", "dock.mau.dev/mautrix/whatsapp", "dock.mau.dev/mautrix/telegram",
+         "ghcr.io/immich-app/immich-server", "docker.io/vaultwarden/server", "docker.io/outlinewiki/outline",
+         "jellyfin/jellyfin", "headscale/headscale", "etherpad/etherpad", "grafana/grafana", "plexinc/pms-docker",
+         "codeberg.org/forgejo/forgejo", "docker.io/codewithcj/sparkyfitness_server", "docker.io/codewithcj/sparkyfitness",
+         "docker.io/codewithcj/sparkyfitness_garmin", "ghcr.io/nextcloud-releases/office-documentserver"]
+stateful = true
+
+[[rules]]  # linuxserver.io tags <version>[-rN]-lsNNN
+match = ["lscr.io/linuxserver/**"]
+versioning = 'regex:^v?(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:-r\d+)?-ls(?<build>\d+)$'
+
+[[rules]]  # Imaginary: build time
+match = ["docker.io/nextcloud/aio-imaginary"]
+versioning = 'regex:^(?<minor>\d{8})_(?<patch>\d{6})$'
+
+[[rules]]  # office document server
+match = ["ghcr.io/nextcloud-releases/office-documentserver"]
+versioning = 'regex:^v(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:-(?<build>\d+))?$'
+
+[[rules]]  # Plex
+match = ["plexinc/pms-docker"]
+versioning = 'regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)-[0-9a-f]+$'
+
+[[rules]]  # .NET SDK pinned by the Jellyfin SSO fork's global.json
+match = ["mcr.microsoft.com/dotnet/sdk"]
+enabled = false
+notes = "Pinned by the SSO fork's global.json; the update run sets it."
+
+[[rules]]  # Jitsi stable-NNNNN[-N]
+match = ["ghcr.io/jitsi/**"]
+versioning = 'regex:^stable-(?<major>\d+)(?:-(?<minor>\d+))?$'
+group = "jitsi"
+
+[[rules]]  # SparkyFitness
+match = ["docker.io/codewithcj/sparkyfitness_server", "docker.io/codewithcj/sparkyfitness", "docker.io/codewithcj/sparkyfitness_garmin"]
+group = "sparkyfitness"
+
+[[rules]]  # mautrix: only v0.YY0M.patch
+match = ["dock.mau.dev/mautrix/**"]
+allowed_versions = '/^v0\.\d{4}\.\d+$/'
+
+[[rules]]  # update_all.py SERIES_MAJOR
+match = ["mongo", "ghcr.io/goauthentik/server", "headscale/headscale"]
+series = "minor"
+
+[[rules]]  # update_all.py STEPWISE
+match = ["lscr.io/linuxserver/nextcloud", "docker.io/library/nextcloud", "ghcr.io/goauthentik/server",
+         "ghcr.io/immich-app/immich-server", "ghcr.io/immich-app/immich-machine-learning", "mongo", "headscale/headscale"]
+stepwise = true
+
+[[rules]]  # lscr.io is looked up at ghcr.io (the last rule: the rules above match the lscr.io name)
+match = ["lscr.io/linuxserver/**"]
+lookup_name = "ghcr.io/linuxserver/{path}"
