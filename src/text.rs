@@ -29,6 +29,28 @@ pub fn render(report: &RoundReport) -> String {
     if let Some(error) = &report.inventory_error {
         let _ = writeln!(out, "Software directory: {error} (every stack is stale)");
     }
+    for stack in &report.stale_stacks {
+        if let Some((since, reason)) = &stack.stale {
+            let _ = writeln!(
+                out,
+                "Inventory stale: {} since {}: {reason}",
+                stack.stack,
+                rfc3339(*since)
+            );
+        }
+    }
+    if !report.absent_stacks.is_empty() {
+        let names: Vec<&str> = report
+            .absent_stacks
+            .iter()
+            .map(|s| s.stack.as_str())
+            .collect();
+        let _ = writeln!(
+            out,
+            "Not deployed (kept, not checked): {}",
+            names.join(", ")
+        );
+    }
     let groups: [(&str, Belongs); 5] = [
         ("Behind", |s| matches!(s, Status::Behind)),
         ("Unknown", |s| matches!(s, Status::Unknown { .. })),

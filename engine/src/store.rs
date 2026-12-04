@@ -34,7 +34,8 @@ CREATE TABLE stacks (
     release      TEXT,
     read_at      INTEGER,
     stale_since  INTEGER,
-    stale_reason TEXT
+    stale_reason TEXT,
+    absent_since INTEGER
 );
 CREATE TABLE components (
     id          TEXT PRIMARY KEY,
@@ -280,6 +281,21 @@ pub struct Known {
     pub stale: Option<(Timestamp, String)>,
 }
 
+/// A stack as the store knows it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct StackState {
+    pub stack: String,
+    /// None while nothing valid was ever read (a new stack whose file is broken).
+    pub release: Option<String>,
+    /// Its file is there but could not be used: since when, and why.
+    pub stale: Option<(Timestamp, String)>,
+    /// Its file is gone (the stack is not deployed): since when.
+    pub absent_since: Option<Timestamp>,
+}
+
+/// How long the state of a stack that is not deployed is kept: 30 days.
+pub const ABSENT_KEPT: Timestamp = 30 * 86_400;
+
 /// What a read of the directory changed.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Synced {
@@ -457,7 +473,7 @@ impl Store {
                         tx.execute(
                             "INSERT INTO stacks (stack, release, read_at) VALUES (?1, ?2, ?3)
                              ON CONFLICT (stack) DO UPDATE SET release = ?2, read_at = ?3,
-                                 stale_since = NULL, stale_reason = NULL",
+                                 stale_since = NULL, stale_reason = NULL, absent_since = NULL",
                             params![stack.stack, stack.release, now],
                         )?;
                         let mut present = HashSet::new();
@@ -473,36 +489,75 @@ impl Store {
                             rows.collect::<rusqlite::Result<_>>()?
                         };
                         for id in ids.into_iter().filter(|id| !present.contains(id)) {
-                            tx.execute(
-                                "UPDATE components SET removed_at = ?2 WHERE id = ?1",
-                                params![id, now],
-                            )?;
-                            tx.execute(
-                                "UPDATE findings SET resolved_at = ?2, resolution = 'removed'
-                                 WHERE component_id = ?1 AND resolved_at IS NULL",
-                                params![id, now],
-                            )?;
+                            remove_component(&tx, &id, now)?;
                             synced.removed.push(id);
                         }
                     }
                 }
             }
+            // No file in a readable directory: the stack is not deployed. Its components are
+            // left alone (not checked, not counted) and forgotten only after ABSENT_KEPT.
             for stack in known.iter().filter(|s| !listed.contains(*s)) {
-                mark_stale(&tx, stack, "its file is missing", now)?;
+                tx.execute(
+                    "UPDATE stacks SET absent_since = COALESCE(absent_since, ?2),
+                         stale_since = NULL, stale_reason = NULL
+                     WHERE stack = ?1",
+                    params![stack, now],
+                )?;
+            }
+            let expired: Vec<String> = {
+                let mut stmt = tx.prepare("SELECT stack FROM stacks WHERE absent_since <= ?1")?;
+                let rows = stmt.query_map([now - ABSENT_KEPT], |r| r.get(0))?;
+                rows.collect::<rusqlite::Result<_>>()?
+            };
+            for stack in expired {
+                let ids: Vec<String> = {
+                    let mut stmt = tx.prepare(
+                        "SELECT id FROM components WHERE stack = ?1 AND removed_at IS NULL",
+                    )?;
+                    let rows = stmt.query_map([&stack], |r| r.get(0))?;
+                    rows.collect::<rusqlite::Result<_>>()?
+                };
+                for id in ids {
+                    remove_component(&tx, &id, now)?;
+                    synced.removed.push(id);
+                }
+                tx.execute("DELETE FROM stacks WHERE stack = ?1", [&stack])?;
             }
             tx.commit()?;
             Ok(synced)
         })
     }
 
-    /// Every component not removed, with its stack's staleness.
+    /// Every stack known: deployed, stale or away.
+    pub fn stacks(&self) -> Result<Vec<StackState>> {
+        self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT stack, release, stale_since, stale_reason, absent_since FROM stacks
+                 ORDER BY stack",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                let stale_since: Option<Timestamp> = r.get(2)?;
+                let reason: Option<String> = r.get(3)?;
+                Ok(StackState {
+                    stack: r.get(0)?,
+                    release: r.get(1)?,
+                    stale: stale_since.map(|since| (since, reason.unwrap_or_default())),
+                    absent_since: r.get(4)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+    }
+
+    /// Every component of a deployed stack (stale ones too), with its stack's staleness.
     pub fn components(&self) -> Result<Vec<Known>> {
         self.with(|c| {
             let mut stmt = c.prepare(
                 "SELECT c.id, c.stack, c.kind, c.name, c.version, c.digest, c.runs, c.datasource,
                         c.first_seen, s.stale_since, s.stale_reason
                  FROM components c LEFT JOIN stacks s ON s.stack = c.stack
-                 WHERE c.removed_at IS NULL ORDER BY c.id",
+                 WHERE c.removed_at IS NULL AND s.absent_since IS NULL ORDER BY c.id",
             )?;
             let rows = stmt.query_map([], |r| {
                 let kind: String = r.get(2)?;
@@ -593,9 +648,14 @@ impl Store {
     }
 
     /// The open findings, of one component or of all.
+    /// The open findings, of one component or of all present ones (a stack that is not
+    /// deployed keeps its findings, but they do not count while it is away).
     pub fn open_findings(&self, component: Option<&str>) -> Result<Vec<Finding>> {
         self.findings_where(
-            "resolved_at IS NULL AND (?1 IS NULL OR component_id = ?1)",
+            "resolved_at IS NULL AND (?1 IS NOT NULL AND component_id = ?1
+                 OR ?1 IS NULL AND component_id IN (
+                     SELECT c.id FROM components c LEFT JOIN stacks s ON s.stack = c.stack
+                     WHERE c.removed_at IS NULL AND s.absent_since IS NULL))",
             component,
         )
     }
@@ -674,11 +734,25 @@ impl Store {
     }
 }
 
+/// A component gone from its stack's file: its open findings end as `removed`.
+fn remove_component(tx: &Transaction<'_>, id: &str, now: Timestamp) -> Result<()> {
+    tx.execute(
+        "UPDATE components SET removed_at = ?2 WHERE id = ?1",
+        params![id, now],
+    )?;
+    tx.execute(
+        "UPDATE findings SET resolved_at = ?2, resolution = 'removed'
+         WHERE component_id = ?1 AND resolved_at IS NULL",
+        params![id, now],
+    )?;
+    Ok(())
+}
+
 fn mark_stale(tx: &Transaction<'_>, stack: &str, reason: &str, now: Timestamp) -> Result<()> {
     tx.execute(
         "INSERT INTO stacks (stack, stale_since, stale_reason) VALUES (?1, ?2, ?3)
          ON CONFLICT (stack) DO UPDATE SET stale_since = COALESCE(stale_since, ?2),
-             stale_reason = ?3",
+             stale_reason = ?3, absent_since = NULL",
         params![stack, now, reason],
     )?;
     Ok(())

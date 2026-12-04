@@ -23,7 +23,7 @@ use crate::inventory::{self, Component, Deployed};
 use crate::lookup::LookupError;
 use crate::registry::{ImageName, Manifest, Platform, Registry};
 use crate::sources::{Datasource, Releases, Sources};
-use crate::store::{CheckRecord, Detail, Finding, Offer, Slot, Store, StoreError};
+use crate::store::{CheckRecord, Detail, Finding, Offer, Slot, StackState, Store, StoreError};
 use crate::versions::{propose, Change};
 
 /// The detection engine: configuration, client and store.
@@ -171,11 +171,19 @@ impl Engine {
                 entry.components += 1;
             }
         }
+        let (stale_stacks, absent_stacks) = self
+            .store
+            .stacks()?
+            .into_iter()
+            .filter(|s| s.stale.is_some() || s.absent_since.is_some())
+            .partition(|s| s.stale.is_some());
         Ok(RoundReport {
             started_at,
             finished_at,
             interrupted,
             inventory_error,
+            stale_stacks,
+            absent_stacks,
             components,
             outages: outages.into_values().collect(),
             requests,
@@ -589,6 +597,14 @@ pub struct RoundReport {
     /// The software directory could not be listed: every stack is stale.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inventory_error: Option<String>,
+    /// Stacks whose file is there but cannot be used: their last known state is checked.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub stale_stacks: Vec<StackState>,
+    /// Stacks without a file (not deployed): not checked, kept for
+    /// [`ABSENT_KEPT`](crate::store::ABSENT_KEPT).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub absent_stacks: Vec<StackState>,
+    /// The components of deployed stacks, stale ones included.
     pub components: Vec<ComponentReport>,
     /// Sources that could not be asked, with the components that waited for them.
     pub outages: Vec<OutageReport>,

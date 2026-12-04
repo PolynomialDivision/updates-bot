@@ -1,10 +1,16 @@
 //! What is deployed: the software directory house-infra's deploy writes, one `<stack>.json` per
 //! deployed stack (contract 1).
 //!
-//! Reading is tolerant by design: a file that is missing, half written or broken does not make
-//! its stack disappear. [`read_dir`] says which stacks it could read and which not; the store
-//! keeps the last known state of the others ("inventory stale"). Unknown fields are ignored, a
-//! higher `schema` is refused with a message that says so.
+//! Files are replaced atomically. What the directory says:
+//! - a valid file: the stack's components;
+//! - no file (the directory readable): the stack is not deployed; the store keeps its state
+//!   for a while without checking or counting it;
+//! - a file that cannot be read or used, or a higher `schema`: "inventory stale"; the store
+//!   keeps the last known state and goes on checking it.
+//!
+//! [`read_dir`] says which stacks it could read and which not. Ids are opaque, the part before
+//! the first `/` is the stack (`cloud/house-sync/Dockerfile:docker.io/library/rust`). Unknown
+//! fields are ignored; a higher `schema` is refused with a message that says so.
 
 use std::{
     collections::HashSet,
@@ -258,8 +264,8 @@ fn read_file(path: &Path, stack: &str) -> Result<Stack, String> {
                 repository,
                 commit,
             } => {
-                if commit.len() < 7 || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
-                    return Err(format!("{id}: {commit:?} is not a commit"));
+                if commit.len() != 40 || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
+                    return Err(format!("{id}: {commit:?} is not a 40-hex commit"));
                 }
                 (id, Deployed::Source { repository, commit })
             }
