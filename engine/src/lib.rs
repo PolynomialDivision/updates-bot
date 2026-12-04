@@ -8,7 +8,8 @@
 //! - [`versions`]: Renovate's docker and regex versioning, and the candidates of a component.
 //! - [`http`], [`registry`], [`sources`]: the network, each source behind one call.
 //! - [`store`]: findings and what never changes (manifests by digest).
-//! - [`check`]: a round over every component.
+//! - [`check`]: a round over every component, and the state between rounds.
+//! - [`testing`]: recorded answers for tests (the engine's and the bot's).
 
 pub mod check;
 pub mod clock;
@@ -19,6 +20,7 @@ pub mod lookup;
 pub mod registry;
 pub mod sources;
 pub mod store;
+pub mod testing;
 pub mod versions;
 
 pub use check::{Engine, RoundReport};
