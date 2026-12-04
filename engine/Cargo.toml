@@ -1,0 +1,18 @@
+[package]
+name = "updates-engine"
+version = "0.1.0"
+edition = "2021"
+description = "What is deployed, what exists upstream, and what is open: the detection behind updates-bot"
+
+# No Matrix here, and no mxbot-common: its SQLite module comes only with the Matrix runtime.
+
+[dependencies]
+# Dates in reports and the HTTP-date form of Retry-After (the fleet's date crate).
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+
+[dev-dependencies]
+proptest = "1"

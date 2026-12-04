@@ -1,0 +1,19 @@
+[package]
+name = "updates-bot"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "updates-bot"
+path = "src/main.rs"
+
+# Two crates in one repository: the bot at the root (the fleet's tools build, test and audit the
+# root), and the detection engine in engine/, which knows nothing of Matrix. default-members
+# makes a plain `cargo test`/`cargo clippy` at the root cover both, as check-bots.sh and
+# bot-local.sh run them.
+[workspace]
+members = ["engine"]
+default-members = [".", "engine"]
+
+[dependencies]
+updates-engine = { path = "engine" }
