@@ -216,7 +216,18 @@ pub struct Http {
     jitter: Arc<Jitter>,
     counts: Arc<Mutex<Counts>>,
     exhausted: Arc<Mutex<HashMap<String, Timestamp>>>,
+    budgets: Arc<Mutex<HashMap<String, Budget>>>,
+    /// Per host, how its last request ended: `None` answered, else why not.
+    last: Arc<Mutex<HashMap<String, Option<String>>>>,
     recorder: Option<Arc<Recorder>>,
+}
+
+/// What a host last said of its rate limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Budget {
+    pub remaining: i64,
+    /// When it fills again, where the host says so.
+    pub reset_at: Option<Timestamp>,
 }
 
 #[derive(Clone)]
@@ -300,6 +311,8 @@ impl Http {
             jitter,
             counts: Arc::default(),
             exhausted: Arc::default(),
+            budgets: Arc::default(),
+            last: Arc::default(),
             recorder: None,
         }
     }
@@ -320,6 +333,20 @@ impl Http {
 
     pub fn clock(&self) -> &Arc<dyn Clock> {
         &self.clock
+    }
+
+    /// What each host last said of its rate limit (hosts that send the headers).
+    pub fn budgets(&self) -> HashMap<String, Budget> {
+        self.budgets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// Per host, how its last request ended (after retries): `None` it answered, else why it
+    /// did not (no connection, a timeout, a 429 or 5xx, its budget spent).
+    pub fn last_results(&self) -> HashMap<String, Option<String>> {
+        self.last.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// The requests sent so far.
@@ -377,6 +404,27 @@ impl Http {
         authorization: Option<Secret>,
     ) -> Result<Response, FetchError> {
         let host = host_of(url);
+        let result = self.retried(request, url, authorization, &host).await;
+        let failure = match &result {
+            Ok(r) if matches!(r.status, 429 | 500..=599) => Some(format!("HTTP {}", r.status)),
+            Ok(_) | Err(FetchError::TooLarge(_) | FetchError::Refused(_)) => None,
+            Err(e) => Some(e.to_string()),
+        };
+        self.last
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(host, failure);
+        result
+    }
+
+    async fn retried(
+        &self,
+        request: &Request,
+        url: &str,
+        authorization: Option<Secret>,
+        host: &str,
+    ) -> Result<Response, FetchError> {
+        let host = host.to_owned();
         let mut attempt = 0;
         loop {
             attempt += 1;
@@ -447,14 +495,25 @@ impl Http {
             })
         };
         let remaining = number("x-ratelimit-remaining").or_else(|| number("ratelimit-remaining"));
-        if remaining != Some(0) {
+        let now = self.clock.now();
+        let reset = number("x-ratelimit-reset")
+            .filter(|reset| *reset > now)
+            .or_else(|| number("ratelimit-reset").map(|delta| now + delta));
+        let Some(remaining) = remaining else { return };
+        self.budgets
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(
+                host.to_owned(),
+                Budget {
+                    remaining,
+                    reset_at: reset,
+                },
+            );
+        if remaining != 0 {
             return;
         }
-        let now = self.clock.now();
-        let until = number("x-ratelimit-reset")
-            .filter(|reset| *reset > now)
-            .or_else(|| number("ratelimit-reset").map(|delta| now + delta))
-            .unwrap_or(now + self.options.exhausted_pause.as_secs() as i64);
+        let until = reset.unwrap_or(now + self.options.exhausted_pause.as_secs() as i64);
         tracing::info!(%host, until = %crate::clock::rfc3339(until), "rate limit spent");
         self.exhaust(host, until);
     }
@@ -714,6 +773,13 @@ struct RouteFile {
     file: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     body: Option<String>,
+    /// Answer this many milliseconds late (a slow source, a stop in the middle of a round).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    delay_ms: u64,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 fn ok() -> u16 {
@@ -735,6 +801,11 @@ impl Recorded {
             .push(route);
     }
 
+    /// Answer with `routes` from now on (a test's sources change between rounds).
+    pub fn replace(&self, routes: Vec<Route>) {
+        *self.routes.lock().unwrap_or_else(|e| e.into_inner()) = routes;
+    }
+
     /// The routes of `DIR/routes.toml`, bodies from files next to it:
     ///
     /// ```toml
@@ -743,7 +814,7 @@ impl Recorded {
     /// url = "https://registry.example/v2/library/app/tags/list?n=1000"
     /// file = "bodies/0001.json"          # or body = "…"
     /// headers = { "content-type" = "application/json" }
-    /// # status = 200, prefix = false, authorized = true
+    /// # status = 200, prefix = false, authorized = true, delay_ms = 0
     /// ```
     pub fn from_dir(dir: &Path) -> Result<Self, String> {
         let index = dir.join("routes.toml");
@@ -772,6 +843,7 @@ impl Recorded {
                     .map(|(n, v)| (n.to_ascii_lowercase(), v))
                     .collect(),
                 body,
+                delay: Duration::from_millis(route.delay_ms),
                 ..Route::default()
             });
         }
@@ -900,6 +972,7 @@ impl Recorder {
                 .collect(),
             file,
             body: None,
+            delay_ms: 0,
         });
     }
 
@@ -917,6 +990,7 @@ impl Recorder {
                     headers: r.headers.clone(),
                     file: r.file.clone(),
                     body: None,
+                    delay_ms: 0,
                 })
                 .collect(),
         })

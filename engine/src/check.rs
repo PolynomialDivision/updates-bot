@@ -23,7 +23,11 @@ use crate::inventory::{self, Component, Deployed};
 use crate::lookup::LookupError;
 use crate::registry::{ImageName, Manifest, Platform, Registry};
 use crate::sources::{Datasource, Releases, Sources};
-use crate::store::{CheckRecord, Detail, Finding, Offer, Slot, StackState, Store, StoreError};
+pub use crate::store::Pending;
+use crate::store::{
+    CheckRecord, CheckState, Decision, Detail, Finding, Offer, RoundRow, Slot, SourceSeen,
+    SourceState, StackState, Store, StoreError,
+};
 use crate::versions::{propose, Change};
 
 /// The detection engine: configuration, client and store.
@@ -35,6 +39,21 @@ pub struct Engine {
     logins: Vec<crate::config::RegistryLogin>,
     http: Http,
     store: Arc<Store>,
+    advisories: Option<Arc<dyn Advisories>>,
+}
+
+/// Where security findings come from: given a component and what its check offered, the
+/// advisories that cover its installed version, as [`Slot::Security`] offers (target: the
+/// advisory's id, [`Detail::advisory`] filled). Asked after every successful check; its
+/// failure fails the check, so a security finding only ends on a complete answer.
+///
+/// The real source (a repository's published advisories) is U4's; tests plug their own.
+pub trait Advisories: Send + Sync {
+    fn check<'a>(
+        &'a self,
+        component: &'a Component,
+        offers: &'a [Offer],
+    ) -> futures_util::future::BoxFuture<'a, Result<Vec<Offer>, LookupError>>;
 }
 
 /// The registry host whose manifest GETs Docker Hub counts against its pull limit.
@@ -54,7 +73,18 @@ impl Engine {
             logins: config.registries.clone(),
             http,
             store,
+            advisories: None,
         }
+    }
+
+    /// Ask `advisories` after every successful check.
+    pub fn with_advisories(mut self, advisories: Arc<dyn Advisories>) -> Engine {
+        self.advisories = Some(advisories);
+        self
+    }
+
+    pub fn http(&self) -> &Http {
+        &self.http
     }
 
     pub fn store(&self) -> &Arc<Store> {
@@ -71,16 +101,32 @@ impl Engine {
         software: &Path,
         cancel: &CancellationToken,
     ) -> Result<RoundReport, StoreError> {
+        self.round_of(software, None, cancel).await
+    }
+
+    /// A round over the components `only` names (all: `None`). The directory is read as in
+    /// every round; the report lists only the components checked.
+    pub async fn round_of(
+        &self,
+        software: &Path,
+        only: Option<&[String]>,
+        cancel: &CancellationToken,
+    ) -> Result<RoundReport, StoreError> {
         let clock = self.http.clock().clone();
         let started_at = clock.now();
         let counts_before = self.http.counts();
-        let round = self.store.begin_round(started_at)?;
+        let round = self.store.begin_round(started_at, only.is_some())?;
 
         let read = inventory::read_dir(software);
         let inventory_error = read.as_ref().err().map(ToString::to_string);
         let synced = self.store.sync_inventory(read.as_ref(), started_at)?;
         self.resolve_installed(&synced.changed, started_at)?;
-        let known = self.store.components()?;
+        let known: Vec<_> = self
+            .store
+            .components()?
+            .into_iter()
+            .filter(|k| only.is_none_or(|only| only.contains(&k.component.id)))
+            .collect();
 
         let ctx = Arc::new(Ctx {
             registry: Registry::new(self.http.clone(), self.store.clone(), &self.logins),
@@ -90,6 +136,7 @@ impl Engine {
                 self.github_token.clone(),
             ),
             platform: self.platform.clone(),
+            advisories: self.advisories.clone(),
         });
 
         let mut outcomes: HashMap<String, Outcome> = HashMap::new();
@@ -138,6 +185,12 @@ impl Engine {
             if let Some(record) = outcome.record() {
                 self.store.record_check(&id, &record, clock.now())?;
             }
+            if let Outcome::Checked {
+                pending, source, ..
+            } = &outcome
+            {
+                self.store.note_check(&id, source.as_deref(), pending)?;
+            }
             outcomes.insert(id, outcome);
         }
         // dropping the set aborts what still runs: none of it has written anything
@@ -171,6 +224,8 @@ impl Engine {
                 entry.components += 1;
             }
         }
+        self.store
+            .record_sources(&self.seen(&requests, &outages), finished_at)?;
         let (stale_stacks, absent_stacks) = self
             .store
             .stacks()?
@@ -187,6 +242,70 @@ impl Engine {
             components,
             outages: outages.into_values().collect(),
             requests,
+        })
+    }
+
+    /// Every host the round asked: answered, or the outage it was.
+    fn seen(
+        &self,
+        requests: &[HostRequests],
+        outages: &BTreeMap<String, OutageReport>,
+    ) -> Vec<SourceSeen> {
+        let budgets = self.http.budgets();
+        let last = self.http.last_results();
+        let mut hosts: Vec<&str> = requests.iter().map(|r| r.host.as_str()).collect();
+        hosts.extend(outages.keys().map(String::as_str));
+        hosts.sort_unstable();
+        hosts.dedup();
+        hosts
+            .into_iter()
+            .map(|host| {
+                let budget = budgets.get(host);
+                SourceSeen {
+                    host: host.to_owned(),
+                    outage: outages
+                        .get(host)
+                        .map(|o| o.reason.clone())
+                        .or_else(|| last.get(host).cloned().flatten()),
+                    remaining: budget.map(|b| b.remaining),
+                    reset_at: budget.and_then(|b| b.reset_at),
+                }
+            })
+            .collect()
+    }
+
+    /// What the store holds now, as a round would report it: every component of a deployed
+    /// stack with its open findings and the state of its last check, the stacks, the
+    /// sources, the rounds and the decisions in force. For the bot's answers between rounds
+    /// and after a restart.
+    pub fn snapshot(&self, now: Timestamp) -> Result<Snapshot, StoreError> {
+        let mut checks = self.store.check_states()?;
+        let mut open: HashMap<String, Vec<Finding>> = HashMap::new();
+        for finding in self.store.open_findings(None)? {
+            open.entry(finding.component_id.clone())
+                .or_default()
+                .push(finding);
+        }
+        let components = self
+            .store
+            .components()?
+            .iter()
+            .map(|known| {
+                let id = &known.component.id;
+                let rule = self.rules.resolve(known.component.name());
+                let check = checks.remove(id).unwrap_or_default();
+                let findings = open.remove(id).unwrap_or_default();
+                ComponentReport::stored(known, &rule, check, findings)
+            })
+            .collect();
+        let (last_round, last_complete) = self.store.last_rounds()?;
+        Ok(Snapshot {
+            components,
+            stacks: self.store.stacks()?,
+            sources: self.store.sources()?,
+            last_round,
+            last_complete,
+            decisions: self.store.decisions(now)?,
         })
     }
 
@@ -221,6 +340,21 @@ fn reached(component: &Component, rule: &Effective, finding: &Finding) -> bool {
     match (&component.what, finding.slot) {
         (Deployed::Image { digest, .. }, Slot::Rebuild) => {
             digest.is_some() && digest.as_deref() == finding.digest.as_deref()
+        }
+        (_, Slot::Security) => {
+            let Some(fixed) = finding
+                .detail
+                .advisory
+                .as_ref()
+                .and_then(|a| a.fixed.as_ref())
+            else {
+                return false;
+            };
+            let scheme = &rule.policy.scheme;
+            match (scheme.parse(component.version()), scheme.parse(fixed)) {
+                (Some(now), Some(fixed)) => scheme.compare(&now, &fixed).is_ge(),
+                _ => false,
+            }
         }
         (_, Slot::Commits) => {
             let installed = installed_commit(component);
@@ -276,18 +410,12 @@ impl Outcome {
     }
 }
 
-/// A candidate that is not installable yet.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Pending {
-    pub target: String,
-    pub reason: String,
-}
-
 /// What a round's lookups share.
 struct Ctx {
     registry: Registry,
     sources: Sources,
     platform: Platform,
+    advisories: Option<Arc<dyn Advisories>>,
 }
 
 async fn check(ctx: &Ctx, component: &Component, rule: &Effective) -> Outcome {
@@ -333,13 +461,20 @@ async fn check(ctx: &Ctx, component: &Component, rule: &Effective) -> Outcome {
             None,
         ) => check_package(ctx, datasource, name, version, rule).await,
     };
-    match result {
-        Ok((offers, pending, source)) => Outcome::Checked {
-            offers,
-            pending,
-            source,
-        },
-        Err(error) => Outcome::Failed(error),
+    let (mut offers, pending, source) = match result {
+        Ok(checked) => checked,
+        Err(error) => return Outcome::Failed(error),
+    };
+    if let Some(advisories) = &ctx.advisories {
+        match advisories.check(component, &offers).await {
+            Ok(found) => offers.extend(found.into_iter().filter(|o| o.slot == Slot::Security)),
+            Err(error) => return Outcome::Failed(error),
+        }
+    }
+    Outcome::Checked {
+        offers,
+        pending,
+        source,
     }
 }
 
@@ -611,6 +746,19 @@ pub struct RoundReport {
     pub requests: Vec<HostRequests>,
 }
 
+/// What the store holds between rounds ([`Engine::snapshot`]).
+#[derive(Debug, Clone, Serialize)]
+pub struct Snapshot {
+    /// The components of deployed stacks, stale ones included, as their last check left them.
+    pub components: Vec<ComponentReport>,
+    pub stacks: Vec<StackState>,
+    pub sources: Vec<SourceState>,
+    pub last_round: Option<RoundRow>,
+    /// The last round over everything that was not cut short.
+    pub last_complete: Option<RoundRow>,
+    pub decisions: Vec<Decision>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct OutageReport {
     pub host: String,
@@ -647,6 +795,9 @@ pub struct ComponentReport {
     pub group: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
+    /// The last successful check (in a [`Snapshot`]; a round's report leaves it out).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checked_at: Option<Timestamp>,
 }
 
 /// A component's state after the round.
@@ -666,6 +817,44 @@ pub enum Status {
 }
 
 impl ComponentReport {
+    /// As the store has it: the state of the last check, the open findings (no offers).
+    fn stored(
+        known: &crate::store::Known,
+        rule: &Effective,
+        check: CheckState,
+        findings: Vec<Finding>,
+    ) -> Self {
+        let outcome = if !rule.enabled {
+            Some(Outcome::NotChecked("disabled by a rule".into()))
+        } else if check.failing_since.is_some() {
+            let reason = check.failure.clone().unwrap_or_default();
+            Some(Outcome::Failed(match (&check.failure_host, check.outage) {
+                (Some(host), true) => LookupError::Outage {
+                    host: host.clone(),
+                    reason,
+                },
+                _ => LookupError::Permanent(reason),
+            }))
+        } else if check.last_success.is_some() {
+            Some(Outcome::Checked {
+                offers: Vec::new(),
+                pending: check.pending.clone(),
+                source: check.source.clone(),
+            })
+        } else {
+            Some(Outcome::NotChecked("not checked yet".into()))
+        };
+        let mut report = ComponentReport::new(known, rule, outcome.as_ref(), findings);
+        if report.status == Status::Current && !report.findings.is_empty() {
+            report.status = Status::Behind;
+        }
+        if report.source.is_none() {
+            report.source = check.source;
+        }
+        report.checked_at = check.last_success;
+        report
+    }
+
     fn new(
         known: &crate::store::Known,
         rule: &Effective,
@@ -745,6 +934,7 @@ impl ComponentReport {
             stateful: rule.stateful,
             group: rule.group.clone(),
             notes: rule.notes.clone(),
+            checked_at: None,
         }
     }
 }

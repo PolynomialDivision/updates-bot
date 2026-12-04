@@ -523,6 +523,13 @@ impl EngineConfig {
     /// Read the configuration and compile its rules.
     pub fn from_toml(text: &str) -> Result<(EngineConfig, Rules), Vec<ConfigError>> {
         let config: EngineConfig = toml::from_str(text).map_err(|e| vec![toml_error(text, &e)])?;
+        config.compile()
+    }
+
+    /// Check the settings and compile the rules of a configuration read elsewhere (the bot's
+    /// file, whose other sections are the bot's).
+    pub fn compile(self) -> Result<(EngineConfig, Rules), Vec<ConfigError>> {
+        let config = self;
         let mut errors = Vec::new();
         if config.check.platform.split('/').count() != 2
             || config.check.platform.split('/').any(str::is_empty)

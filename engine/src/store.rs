@@ -26,7 +26,7 @@ use crate::inventory::{Component, Deployed, DirError, Inventory, StackRead};
 use crate::versions::Change;
 
 /// Never edit a migration that has shipped: add the next.
-const MIGRATIONS: &[(i64, &str)] = &[(1, SCHEMA_V1)];
+const MIGRATIONS: &[(i64, &str)] = &[(1, SCHEMA_V1), (2, SCHEMA_V2)];
 
 const SCHEMA_V1: &str = "
 CREATE TABLE stacks (
@@ -102,6 +102,34 @@ CREATE TABLE rounds (
 );
 ";
 
+/// The bot's needs: what a check found besides its offers (shown after a restart), partial
+/// rounds (`!updates check <name>`), each source host's state, and the admins' decisions.
+const SCHEMA_V2: &str = "
+ALTER TABLE checks ADD COLUMN source TEXT;
+ALTER TABLE checks ADD COLUMN pending TEXT;
+ALTER TABLE rounds ADD COLUMN partial INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE sources (
+    host          TEXT PRIMARY KEY,
+    last_ok       INTEGER,
+    failing_since INTEGER,
+    reason        TEXT,
+    remaining     INTEGER,
+    reset_at      INTEGER,
+    seen_at       INTEGER NOT NULL
+);
+CREATE TABLE decisions (
+    id           INTEGER PRIMARY KEY,
+    component_id TEXT NOT NULL,
+    kind         TEXT NOT NULL,
+    version      TEXT,
+    finding_id   INTEGER,
+    until        INTEGER,
+    made_by      TEXT NOT NULL,
+    made_at      INTEGER NOT NULL
+);
+CREATE INDEX decisions_component ON decisions (component_id);
+";
+
 /// The table of applied migrations, as mxbot-common's SQLite module writes it.
 const SCHEMA_MIGRATIONS: &str = "CREATE TABLE IF NOT EXISTS schema_migrations (
              version     INTEGER PRIMARY KEY,
@@ -142,6 +170,8 @@ pub enum Slot {
     Upgrade,
     /// The followed branch has commits the deployment lacks.
     Commits,
+    /// A published advisory covers the installed version (target: the advisory's id).
+    Security,
 }
 
 impl Slot {
@@ -152,6 +182,7 @@ impl Slot {
             Slot::NextSeries => "next-series",
             Slot::Upgrade => "upgrade",
             Slot::Commits => "commits",
+            Slot::Security => "security",
         }
     }
 
@@ -162,6 +193,7 @@ impl Slot {
             Slot::NextSeries,
             Slot::Upgrade,
             Slot::Commits,
+            Slot::Security,
         ]
         .into_iter()
         .find(|s| s.as_str() == text)
@@ -197,7 +229,50 @@ pub struct Detail {
     /// The deployed commit is not on the branch.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub diverged: bool,
+    /// What a security finding is about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advisory: Option<Advisory>,
 }
+
+/// An advisory that covers the installed version.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Advisory {
+    pub severity: Severity,
+    /// Where to read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+    /// The first version without it, when the advisory names one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fixed: Option<String>,
+    /// The tag that has the fix and can be installed now (an image for the platform exists).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installable: Option<String>,
+}
+
+/// An advisory's severity, as GitHub's advisories write it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Severity {
+    Low,
+    Moderate,
+    High,
+    Critical,
+}
+
+impl Severity {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Severity::Low => "low",
+            Severity::Moderate => "moderate",
+            Severity::High => "high",
+            Severity::Critical => "critical",
+        }
+    }
+}
+
+/// From this severity on, a security finding whose fix can be installed is urgent: the bot
+/// says so at once instead of in its weekly report.
+pub const URGENT_FROM: Severity = Severity::High;
 
 /// One thing a successful check found to move to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -231,6 +306,25 @@ pub struct Finding {
     pub resolution: Option<String>,
 }
 
+impl Finding {
+    /// A security finding whose fix can be installed now, from [`URGENT_FROM`] on.
+    pub fn is_urgent(&self) -> bool {
+        self.slot == Slot::Security
+            && self
+                .detail
+                .advisory
+                .as_ref()
+                .is_some_and(|a| a.installable.is_some() && a.severity >= URGENT_FROM)
+    }
+}
+
+/// A candidate that is not installable yet.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Pending {
+    pub target: String,
+    pub reason: String,
+}
+
 /// The result of one component's check, as the store keeps it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CheckRecord {
@@ -251,6 +345,48 @@ pub struct CheckState {
     pub last_failure: Option<Timestamp>,
     pub failure: Option<String>,
     pub failing_since: Option<Timestamp>,
+    /// The host of a failure: an outage when set, else the component cannot be checked.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failure_host: Option<String>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub outage: bool,
+    /// From the last success: the source repository and the candidates that wait.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pending: Vec<Pending>,
+}
+
+/// A round as kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct RoundRow {
+    pub started_at: Timestamp,
+    pub finished_at: Option<Timestamp>,
+    pub interrupted: bool,
+    /// Only some components (`!updates check <name>`).
+    pub partial: bool,
+}
+
+/// A source host as the rounds saw it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SourceState {
+    pub host: String,
+    pub last_ok: Option<Timestamp>,
+    /// Unreachable since then (an outage), and why.
+    pub failing_since: Option<Timestamp>,
+    pub reason: Option<String>,
+    /// What the host said is left of its rate limit, and when it fills again.
+    pub remaining: Option<i64>,
+    pub reset_at: Option<Timestamp>,
+}
+
+/// One host after a round: answered, or unreachable (an outage) and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceSeen {
+    pub host: String,
+    pub outage: Option<String>,
+    pub remaining: Option<i64>,
+    pub reset_at: Option<Timestamp>,
 }
 
 /// An image configuration, by its digest.
@@ -695,31 +831,222 @@ impl Store {
     }
 
     pub fn check_state(&self, component: &str) -> Result<CheckState> {
+        Ok(self.check_states()?.remove(component).unwrap_or_default())
+    }
+
+    /// The check state of every component that was ever checked.
+    pub fn check_states(&self) -> Result<std::collections::HashMap<String, CheckState>> {
         self.with(|c| {
-            Ok(c.query_row(
-                "SELECT last_success, last_failure, failure, failing_since FROM checks
-                 WHERE component_id = ?1",
+            let mut stmt = c.prepare(
+                "SELECT component_id, last_success, last_failure, failure, failing_since,
+                        failure_host, outage, source, pending FROM checks",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                let pending: Option<String> = r.get(8)?;
+                Ok((
+                    r.get::<_, String>(0)?,
+                    CheckState {
+                        last_success: r.get(1)?,
+                        last_failure: r.get(2)?,
+                        failure: r.get(3)?,
+                        failing_since: r.get(4)?,
+                        failure_host: r.get(5)?,
+                        outage: r.get::<_, Option<bool>>(6)?.unwrap_or(false),
+                        source: r.get(7)?,
+                        pending: pending
+                            .and_then(|p| serde_json::from_str(&p).ok())
+                            .unwrap_or_default(),
+                    },
+                ))
+            })?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+    }
+
+    /// What a successful check found besides its offers.
+    pub fn note_check(&self, id: &str, source: Option<&str>, pending: &[Pending]) -> Result<()> {
+        let pending = serde_json::to_string(pending).unwrap_or_else(|_| "[]".into());
+        self.with(|c| {
+            c.execute(
+                "UPDATE checks SET source = ?2, pending = ?3 WHERE component_id = ?1",
+                params![id, source, pending],
+            )?;
+            Ok(())
+        })
+    }
+
+    // ── sources ────────────────────────────────────────────────────────────────────────
+
+    /// Keep what a round saw of each host it asked.
+    pub fn record_sources(&self, seen: &[SourceSeen], now: Timestamp) -> Result<()> {
+        self.with(|c| {
+            let tx = c.transaction()?;
+            for host in seen {
+                match &host.outage {
+                    None => tx.execute(
+                        "INSERT INTO sources (host, last_ok, remaining, reset_at, seen_at)
+                         VALUES (?1, ?2, ?3, ?4, ?2)
+                         ON CONFLICT (host) DO UPDATE SET last_ok = ?2, failing_since = NULL,
+                             reason = NULL, remaining = COALESCE(?3, remaining),
+                             reset_at = COALESCE(?4, reset_at), seen_at = ?2",
+                        params![host.host, now, host.remaining, host.reset_at],
+                    )?,
+                    Some(reason) => tx.execute(
+                        "INSERT INTO sources (host, failing_since, reason, remaining, reset_at,
+                                              seen_at)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?2)
+                         ON CONFLICT (host) DO UPDATE SET
+                             failing_since = COALESCE(failing_since, ?2), reason = ?3,
+                             remaining = COALESCE(?4, remaining),
+                             reset_at = COALESCE(?5, reset_at), seen_at = ?2",
+                        params![host.host, now, reason, host.remaining, host.reset_at],
+                    )?,
+                };
+            }
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    /// Every host a round asked, by name.
+    pub fn sources(&self) -> Result<Vec<SourceState>> {
+        self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT host, last_ok, failing_since, reason, remaining, reset_at FROM sources
+                 ORDER BY host",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                Ok(SourceState {
+                    host: r.get(0)?,
+                    last_ok: r.get(1)?,
+                    failing_since: r.get(2)?,
+                    reason: r.get(3)?,
+                    remaining: r.get(4)?,
+                    reset_at: r.get(5)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+    }
+
+    // ── decisions ──────────────────────────────────────────────────────────────────────
+
+    /// Keep an admin's decision. A snooze or an ignore replaces the component's earlier one of
+    /// the same kind (and version); an acknowledgement is kept once per finding.
+    pub fn decide(&self, decision: &NewDecision) -> Result<()> {
+        let (kind, version, finding, until) = decision.what.columns();
+        self.with(|c| {
+            let tx = c.transaction()?;
+            tx.execute(
+                "DELETE FROM decisions WHERE component_id = ?1 AND kind = ?2
+                     AND version IS ?3 AND finding_id IS ?4",
+                params![decision.component_id, kind, version, finding],
+            )?;
+            tx.execute(
+                "INSERT INTO decisions (component_id, kind, version, finding_id, until, made_by,
+                                        made_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![
+                    decision.component_id,
+                    kind,
+                    version,
+                    finding,
+                    until,
+                    decision.made_by,
+                    decision.made_at
+                ],
+            )?;
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    /// The decisions in force at `now` (a snooze that ran out is dropped).
+    pub fn decisions(&self, now: Timestamp) -> Result<Vec<Decision>> {
+        self.with(|c| {
+            c.execute(
+                "DELETE FROM decisions WHERE kind = 'snooze' AND until <= ?1",
+                [now],
+            )?;
+            let mut stmt = c.prepare(
+                "SELECT id, component_id, kind, version, finding_id, until, made_by, made_at
+                 FROM decisions ORDER BY component_id, id",
+            )?;
+            let rows = stmt.query_map([], |r| {
+                let kind: String = r.get(2)?;
+                let what = match kind.as_str() {
+                    "snooze" => Decided::Snooze {
+                        until: r.get::<_, Option<Timestamp>>(5)?.unwrap_or(0),
+                    },
+                    "acknowledge" => Decided::Acknowledge {
+                        finding: r.get::<_, Option<i64>>(4)?.unwrap_or(0),
+                    },
+                    _ => Decided::Ignore { version: r.get(3)? },
+                };
+                Ok(Decision {
+                    id: r.get(0)?,
+                    component_id: r.get(1)?,
+                    what,
+                    made_by: r.get(6)?,
+                    made_at: r.get(7)?,
+                })
+            })?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+    }
+
+    /// Lift a component's snoozes and ignores (acknowledgements stay): how many there were.
+    pub fn resume(&self, component: &str) -> Result<usize> {
+        self.with(|c| {
+            Ok(c.execute(
+                "DELETE FROM decisions WHERE component_id = ?1 AND kind IN ('snooze', 'ignore')",
                 [component],
-                |r| {
-                    Ok(CheckState {
-                        last_success: r.get(0)?,
-                        last_failure: r.get(1)?,
-                        failure: r.get(2)?,
-                        failing_since: r.get(3)?,
-                    })
-                },
-            )
-            .optional()?
-            .unwrap_or_default())
+            )?)
         })
     }
 
     // ── rounds ─────────────────────────────────────────────────────────────────────────
 
-    pub fn begin_round(&self, now: Timestamp) -> Result<i64> {
+    /// A round begins; `partial`: over some components only.
+    pub fn begin_round(&self, now: Timestamp, partial: bool) -> Result<i64> {
         self.with(|c| {
-            c.execute("INSERT INTO rounds (started_at) VALUES (?1)", [now])?;
+            c.execute(
+                "INSERT INTO rounds (started_at, partial) VALUES (?1, ?2)",
+                params![now, partial],
+            )?;
             Ok(c.last_insert_rowid())
+        })
+    }
+
+    /// The last round, and the last one that went over everything to the end.
+    pub fn last_rounds(&self) -> Result<(Option<RoundRow>, Option<RoundRow>)> {
+        self.with(|c| {
+            let row = |r: &rusqlite::Row<'_>| {
+                Ok(RoundRow {
+                    started_at: r.get(0)?,
+                    finished_at: r.get(1)?,
+                    interrupted: r.get(2)?,
+                    partial: r.get(3)?,
+                })
+            };
+            let last = c
+                .query_row(
+                    "SELECT started_at, finished_at, interrupted, partial FROM rounds
+                     ORDER BY id DESC LIMIT 1",
+                    [],
+                    row,
+                )
+                .optional()?;
+            let complete = c
+                .query_row(
+                    "SELECT started_at, finished_at, interrupted, partial FROM rounds
+                     WHERE finished_at IS NOT NULL AND NOT interrupted AND NOT partial
+                     ORDER BY id DESC LIMIT 1",
+                    [],
+                    row,
+                )
+                .optional()?;
+            Ok((last, complete))
         })
     }
 
@@ -731,6 +1058,66 @@ impl Store {
             )?;
             Ok(())
         })
+    }
+}
+
+/// An admin's decision about a component, to keep.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewDecision {
+    pub component_id: String,
+    pub what: Decided,
+    pub made_by: String,
+    pub made_at: Timestamp,
+}
+
+/// An admin's decision in force.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Decision {
+    pub id: i64,
+    pub component_id: String,
+    pub what: Decided,
+    pub made_by: String,
+    pub made_at: Timestamp,
+}
+
+/// What was decided.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Decided {
+    /// Do not report the component's findings until then; an urgent security finding still
+    /// is.
+    Snooze { until: Timestamp },
+    /// Never report this target (`None`: the component at all, security included).
+    Ignore { version: Option<String> },
+    /// An urgent finding was seen: no more reminders of it.
+    Acknowledge { finding: i64 },
+}
+
+impl Decided {
+    /// kind, version, finding, until
+    fn columns(&self) -> (&'static str, Option<&str>, Option<i64>, Option<Timestamp>) {
+        match self {
+            Decided::Snooze { until } => ("snooze", None, None, Some(*until)),
+            Decided::Ignore { version } => ("ignore", version.as_deref(), None, None),
+            Decided::Acknowledge { finding } => ("acknowledge", None, Some(*finding), None),
+        }
+    }
+}
+
+impl Decision {
+    /// Whether this decision keeps `finding` out of reports at `now`.
+    pub fn hides(&self, finding: &Finding, now: Timestamp) -> bool {
+        if self.component_id != finding.component_id {
+            return false;
+        }
+        match &self.what {
+            Decided::Ignore { version: None } => true,
+            Decided::Acknowledge { finding: id } => *id == finding.id,
+            // an urgent security finding breaks through a snooze and an ignored version
+            _ if finding.is_urgent() => false,
+            Decided::Snooze { until } => *until > now,
+            Decided::Ignore { version: Some(v) } => *v == finding.target,
+        }
     }
 }
 
