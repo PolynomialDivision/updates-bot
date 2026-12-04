@@ -1,0 +1,17 @@
+---
+source: src/message_tests.rs
+expression: shown(&detail)
+---
+msgtype: m.notice
+--- body
+**b>** · evil/0  
+Installed **bold** [link](https://evil.example) <b>html</b> (sha256:0123456789ab)  
+Update **bold** [link](https://evil.example) <b>html</b> · seen since 2026-12-01 · new  
+Waiting: **bold** [link](https://evil.example) <b>html</b>, no image for **bold** [link](https://evil.example) <b>html</b>  
+Checked 2026-12-04 00:00 · [source](https://github.com/example/app)
+--- html
+<p><strong>b&gt;</strong> · evil/0<br />
+Installed **bold** [link](https://evil.example) &lt;b&gt;html&lt;/b&gt; (sha256:0123456789ab)<br />
+Update **bold** [link](https://evil.example) &lt;b&gt;html&lt;/b&gt; · seen since 2026-12-01 · new<br />
+Waiting: **bold** [link](https://evil.example) &lt;b&gt;html&lt;/b&gt;, no image for **bold** [link](https://evil.example) &lt;b&gt;html&lt;/b&gt;<br />
+Checked 2026-12-04 00:00 · <a href="https://github.com/example/app">source</a></p>

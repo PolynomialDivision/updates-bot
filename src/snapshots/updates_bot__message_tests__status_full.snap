@@ -1,0 +1,42 @@
+---
+source: src/message_tests.rs
+expression: shown(&message)
+---
+msgtype: m.notice
+--- body
+**Status**  
+Last round 2026-12-04 01:00 (some components), last complete 2026-12-04 00:00 · next about 2026-12-04 06:00  
+13 components: 10 update, 1 upgrade, 1 security, 1 unknown
+
+**Sources**
+- api.github.com not answering since 2026-12-03 23:00: HTTP 503 · 0 requests left until 2026-12-04 00:30
+- ghcr.io ok
+
+**Could not be checked** (1)
+- misc/thing: the tag "latest" is no version
+
+**Inventory stale**
+- cloud since 2026-12-03 22:00: invalid JSON at line 3
+
+Not deployed (kept 30 days): office since 2026-12-02
+
+1 snoozed, 0 ignored, 1 seen · `!updates ignored`
+--- html
+<p><strong>Status</strong><br />
+Last round 2026-12-04 01:00 (some components), last complete 2026-12-04 00:00 · next about 2026-12-04 06:00<br />
+13 components: 10 update, 1 upgrade, 1 security, 1 unknown</p>
+<p><strong>Sources</strong></p>
+<ul>
+<li>api.github.com not answering since 2026-12-03 23:00: HTTP 503 · 0 requests left until 2026-12-04 00:30</li>
+<li>ghcr.io ok</li>
+</ul>
+<p><strong>Could not be checked</strong> (1)</p>
+<ul>
+<li>misc/thing: the tag "latest" is no version</li>
+</ul>
+<p><strong>Inventory stale</strong></p>
+<ul>
+<li>cloud since 2026-12-03 22:00: invalid JSON at line 3</li>
+</ul>
+<p>Not deployed (kept 30 days): office since 2026-12-02</p>
+<p>1 snoozed, 0 ignored, 1 seen · <code>!updates ignored</code></p>

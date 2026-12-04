@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: "bench.rendered().await[0]"
+---
+msgtype: m.text
+--- body
+**Software updates** · first inventory · nothing open
+--- html
+<p><strong>Software updates</strong> · first inventory · nothing open</p>

@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: answer
+---
+msgtype: m.notice
+--- body
+Snoozed until 2026-12-11 00:00: web/app. An urgent security fix still breaks through.
+--- html
+<p>Snoozed until 2026-12-11 00:00: web/app. An urgent security fix still breaks through.</p>

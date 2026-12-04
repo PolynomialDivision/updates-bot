@@ -1,0 +1,500 @@
+//! What the bot says when, against the mock homeserver, its sources recorded and its clock
+//! moved: every row of "what is sent when", restarts, outages, decisions and the commands.
+
+use mxbot_common::schedule::Outcome;
+use serde_json::json;
+use updates_engine::{
+    http::{Method, Route},
+    store::Severity,
+    testing::Answers,
+};
+
+use crate::testing::*;
+
+/// `web/app` at 1.0 with 1.1 (an update) and 2.0 (an upgrade) out, `db/postgres` current.
+async fn bench_with_app() -> (Bench, std::collections::HashMap<String, String>) {
+    let bench = Bench::new().await;
+    let (answers, digests) = registry(&[
+        ("org/app", &["1.0", "1.1", "2.0"]),
+        ("library/postgres", &["16.4"]),
+    ]);
+    bench.answer(&answers);
+    bench.stack(
+        "web",
+        json!([
+            pin("web/app", "org/app", "1.0", &digests),
+            pin("web/postgres", "library/postgres", "16.4", &digests),
+        ]),
+    );
+    (bench, digests)
+}
+
+fn down() -> Answers {
+    Answers::new().route(Route::new(Method::Get, &format!("https://{HOST}/"), 503).prefix())
+}
+
+#[tokio::test]
+async fn the_first_complete_round_sends_the_first_inventory_once() {
+    let (bench, _) = bench_with_app().await;
+    bench.at(T0 + 10 * HOUR);
+    bench.round().await;
+    let rendered = bench.rendered().await;
+    assert_eq!(rendered.len(), 1);
+    insta::assert_snapshot!("first_inventory", rendered[0]);
+
+    // the next round, a restart and a round again: nothing
+    bench.at(T0 + 16 * HOUR);
+    bench.round().await;
+    bench.restart().await;
+    bench.round().await;
+    assert_eq!(bench.messages().await.len(), 1);
+}
+
+#[tokio::test]
+async fn no_inventory_while_every_source_is_down() {
+    let (bench, digests) = bench_with_app().await;
+    let (answers, _) = registry(&[
+        ("org/app", &["1.0", "1.1"]),
+        ("library/postgres", &["16.4"]),
+    ]);
+    bench.answer(&down());
+    let summary = bench.round().await;
+    assert!(summary.unavailable && !summary.complete);
+    assert!(bench.messages().await.is_empty());
+    // a weekly slot before the first inventory: nothing
+    bench.at(T0 + 3 * DAY + 10 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Skipped);
+    assert!(bench.messages().await.is_empty());
+
+    bench.answer(&answers);
+    let _ = digests;
+    bench.round().await;
+    let messages = bench.messages().await;
+    assert_eq!(messages.len(), 1);
+    assert!(messages[0].contains("first inventory"), "{}", messages[0]);
+}
+
+#[tokio::test]
+async fn a_weekly_slot_reports_what_is_new_and_then_nothing() {
+    let (bench, digests) = bench_with_app().await;
+    bench.round().await;
+    // a newer update comes up on Saturday: no message for it until Monday
+    bench.at(T0 + DAY);
+    let (answers, _) = registry(&[
+        ("org/app", &["1.0", "1.1", "1.2", "2.0"]),
+        ("library/postgres", &["16.4"]),
+    ]);
+    bench.answer(&answers);
+    bench.round().await;
+    assert_eq!(bench.messages().await.len(), 1);
+
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Done);
+    let rendered = bench.rendered().await;
+    assert_eq!(rendered.len(), 2);
+    insta::assert_snapshot!("weekly_with_new", rendered[1]);
+
+    // the next week, nothing new: nothing
+    bench.at(T0 + 10 * DAY + 9 * HOUR);
+    bench.round().await;
+    assert_eq!(bench.weekly().await, Outcome::Skipped);
+    assert_eq!(bench.messages().await.len(), 2);
+    let _ = digests;
+}
+
+#[tokio::test]
+async fn nothing_new_but_open_is_a_reminder_after_four_weeks() {
+    let (bench, _) = bench_with_app().await;
+    bench.round().await;
+    let mut outcomes = Vec::new();
+    for week in 0..5 {
+        bench.at(T0 + 3 * DAY + 9 * HOUR + week * 7 * DAY);
+        outcomes.push(bench.weekly().await);
+    }
+    // the inventory on a Friday; the Mondays 3 to 24 days after it are within four weeks,
+    // the one 31 days after is not
+    assert_eq!(
+        outcomes,
+        vec![
+            Outcome::Skipped,
+            Outcome::Skipped,
+            Outcome::Skipped,
+            Outcome::Skipped,
+            Outcome::Done
+        ]
+    );
+    bench.at(T0 + 3 * DAY + 9 * HOUR + 5 * 7 * DAY);
+    assert_eq!(bench.weekly().await, Outcome::Skipped);
+    let rendered = bench.rendered().await;
+    assert_eq!(rendered.len(), 2);
+    insta::assert_snapshot!("reminder", rendered[1]);
+}
+
+#[tokio::test]
+async fn nothing_open_sends_no_reminder() {
+    let bench = Bench::new().await;
+    let (answers, digests) = registry(&[("library/postgres", &["16.4"])]);
+    bench.answer(&answers);
+    bench.stack(
+        "db",
+        json!([pin("db/postgres", "library/postgres", "16.4", &digests)]),
+    );
+    bench.round().await;
+    insta::assert_snapshot!("first_inventory_nothing_open", bench.rendered().await[0]);
+    for week in 0..6 {
+        bench.at(T0 + 3 * DAY + 9 * HOUR + week * 7 * DAY);
+        assert_eq!(bench.weekly().await, Outcome::Skipped);
+    }
+    assert_eq!(bench.messages().await.len(), 1);
+}
+
+#[tokio::test]
+async fn an_urgent_finding_is_told_once_within_the_hours() {
+    let (bench, _) = bench_with_app().await;
+    bench.at(T0 + 10 * HOUR);
+    bench.round().await;
+    // at three in the night an advisory is fixed in 1.1, which is out: held
+    bench.advisories.add("org/app", "1.1", Severity::High);
+    bench.at(T0 + DAY + 3 * HOUR);
+    bench.round().await;
+    assert_eq!(bench.messages().await.len(), 1);
+    bench.urgent_turn().await;
+    assert_eq!(bench.messages().await.len(), 1);
+
+    // the hours begin: one message, with its 🔕 button
+    bench.at(T0 + DAY + 8 * HOUR);
+    bench.urgent_turn().await;
+    let rendered = bench.rendered().await;
+    assert_eq!(rendered.len(), 2);
+    insta::assert_snapshot!("urgent", rendered[1]);
+    let event = bench.event_of("urgent:").await;
+    assert_eq!(
+        bench.buttons().await,
+        vec![(event.to_string(), "🔕".to_owned())]
+    );
+
+    // never again: the next round, the next turn, a restart
+    bench.at(T0 + DAY + 14 * HOUR);
+    bench.round().await;
+    bench.urgent_turn().await;
+    bench.restart().await;
+    bench.round().await;
+    assert_eq!(bench.messages().await.len(), 2);
+
+    // the weekly report lists it under Security, but it is not what makes the report new
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Skipped);
+}
+
+#[tokio::test]
+async fn an_urgent_finding_in_the_first_round_is_in_the_inventory_only() {
+    let (bench, _) = bench_with_app().await;
+    bench.advisories.add("org/app", "1.1", Severity::Critical);
+    bench.at(T0 + 10 * HOUR);
+    bench.round().await;
+    bench.urgent_turn().await;
+    let messages = bench.messages().await;
+    assert_eq!(messages.len(), 1);
+    assert!(messages[0].contains("**Security** (1)"), "{}", messages[0]);
+}
+
+#[tokio::test]
+async fn below_high_or_without_an_image_a_security_finding_waits_for_the_report() {
+    let (bench, _) = bench_with_app().await;
+    bench.at(T0 + 10 * HOUR);
+    bench.round().await;
+    bench.advisories.add("org/app", "1.1", Severity::Moderate);
+    bench
+        .advisories
+        .add("library/postgres", "16.5", Severity::Critical);
+    bench.round().await;
+    bench.urgent_turn().await;
+    assert_eq!(bench.messages().await.len(), 1);
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Done);
+    insta::assert_snapshot!("weekly_security_not_urgent", bench.rendered().await[1]);
+}
+
+#[tokio::test]
+async fn a_stop_between_sending_and_recording_sends_nothing_twice() {
+    let (bench, _) = bench_with_app().await;
+    bench.at(T0 + 10 * HOUR);
+    // queued, not delivered yet: the database as a stop right after the send leaves it
+    let core = bench.core();
+    let (summary, _) = core
+        .round(None, &tokio_util::sync::CancellationToken::new())
+        .await
+        .unwrap();
+    assert!(summary.complete);
+    let before_send = bench.copy_bot_db();
+    bench.deliver_outbox().await;
+    assert_eq!(bench.puts().await, 1);
+
+    // started again from that state: the message goes again under its key, the server
+    // answers with the event it made, the room has it once
+    bench.restart_from(Some(before_send)).await;
+    bench.deliver_outbox().await;
+    assert_eq!(bench.puts().await, 2);
+    assert_eq!(bench.messages().await.len(), 1);
+    // and the decision is not taken again
+    bench.round().await;
+    assert_eq!(bench.messages().await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_weekly_slot_run_again_after_a_stop_sends_nothing_twice() {
+    let (bench, _) = bench_with_app().await;
+    bench.round().await;
+    let (answers, _) = registry(&[
+        ("org/app", &["1.0", "1.1", "1.2", "2.0"]),
+        ("library/postgres", &["16.4"]),
+    ]);
+    bench.answer(&answers);
+    bench.round().await;
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Done);
+    // the ledger did not keep it (a stop before): the slot runs again
+    assert_eq!(bench.weekly().await, Outcome::Done);
+    assert_eq!(bench.messages().await.len(), 2);
+}
+
+#[tokio::test]
+async fn a_source_down_across_a_weekly_slot_says_nothing() {
+    let (bench, _) = bench_with_app().await;
+    bench.round().await;
+    bench.answer(&down());
+    bench.at(T0 + 2 * DAY);
+    let summary = bench.round().await;
+    assert!(summary.unavailable);
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Skipped);
+    assert_eq!(bench.messages().await.len(), 1);
+    // what was open stays open, and the footer counts what could not be checked
+    let now = bench.command(ALICE, "!updates").await;
+    insta::assert_snapshot!("now_with_a_source_down", now);
+}
+
+#[tokio::test]
+async fn a_stack_missing_for_a_round_says_nothing() {
+    let (bench, digests) = bench_with_app().await;
+    bench.round().await;
+    bench.remove("web");
+    bench.at(T0 + DAY);
+    bench.round().await;
+    bench.stack(
+        "web",
+        json!([
+            pin("web/app", "org/app", "1.0", &digests),
+            pin("web/postgres", "library/postgres", "16.4", &digests),
+        ]),
+    );
+    bench.at(T0 + DAY + 6 * HOUR);
+    bench.round().await;
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Skipped);
+    assert_eq!(bench.messages().await.len(), 1);
+}
+
+#[tokio::test]
+async fn reaching_the_target_ends_the_finding_and_the_next_report_lacks_it() {
+    let (bench, digests) = bench_with_app().await;
+    bench.round().await;
+    // 1.1 installed; then 1.2 comes out: the report has 1.2, not 1.1
+    bench.stack(
+        "web",
+        json!([
+            pin("web/app", "org/app", "1.1", &digests),
+            pin("web/postgres", "library/postgres", "16.4", &digests),
+        ]),
+    );
+    let (answers, _) = registry(&[
+        ("org/app", &["1.0", "1.1", "1.2", "2.0"]),
+        ("library/postgres", &["16.4"]),
+    ]);
+    bench.answer(&answers);
+    bench.at(T0 + DAY);
+    bench.round().await;
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Done);
+    let report = &bench.messages().await[1];
+    assert!(report.contains("app 1.1 → 1.2"), "{report}");
+    assert!(!report.contains("→ 1.1"), "{report}");
+}
+
+#[tokio::test]
+async fn a_snooze_hides_until_it_runs_out() {
+    let (bench, _) = bench_with_app().await;
+    bench.round().await;
+    let answer = bench.command(ADMIN, "!updates snooze app 7d").await;
+    insta::assert_snapshot!("snoozed", answer);
+    insta::assert_snapshot!("now_snoozed", bench.command(ALICE, "!updates").await);
+    insta::assert_snapshot!(
+        "ignored_list",
+        bench.command(ALICE, "!updates ignored").await
+    );
+
+    // a week on the snooze is gone: shown again
+    bench.at(T0 + 7 * DAY + HOUR);
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(now.contains("app 1.0 → 1.1"), "{now}");
+    assert!(!now.contains("snoozed"), "{now}");
+}
+
+#[tokio::test]
+async fn an_urgent_finding_breaks_through_a_snooze() {
+    let (bench, _) = bench_with_app().await;
+    bench.at(T0 + 10 * HOUR);
+    bench.round().await;
+    bench.command(ADMIN, "!updates snooze app 4w").await;
+    bench.advisories.add("org/app", "1.1", Severity::High);
+    bench.round().await;
+    let messages = bench.messages().await;
+    assert_eq!(messages.len(), 2, "{messages:?}");
+    assert!(messages[1].starts_with("**Security fix ready to install**"));
+}
+
+#[tokio::test]
+async fn ignoring_a_version_then_a_newer_target_comes_up_as_new() {
+    let (bench, _) = bench_with_app().await;
+    bench.round().await;
+    insta::assert_snapshot!(
+        "ignoring",
+        bench.command(ADMIN, "!updates ignore app 1.1").await
+    );
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(!now.contains("→ 1.1"), "{now}");
+    assert!(now.contains("→ 2.0"), "{now}");
+
+    let (answers, _) = registry(&[
+        ("org/app", &["1.0", "1.1", "1.2", "2.0"]),
+        ("library/postgres", &["16.4"]),
+    ]);
+    bench.answer(&answers);
+    bench.at(T0 + DAY);
+    bench.round().await;
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Done);
+    let report = &bench.messages().await[1];
+    assert!(report.contains("app 1.0 → 1.2 · [notes]"), "{report}");
+    assert!(report.contains("· new"), "{report}");
+
+    // ignoring the component altogether, then resuming
+    bench.command(ADMIN, "!updates ignore app all").await;
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(!now.contains("app 1.0"), "{now}");
+    insta::assert_snapshot!("resumed", bench.command(ADMIN, "!updates resume app").await);
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(now.contains("app 1.0 → 1.2"), "{now}");
+}
+
+#[tokio::test]
+async fn an_admins_mute_is_learnt_also_after_downtime() {
+    let (bench, _) = bench_with_app().await;
+    bench.at(T0 + 10 * HOUR);
+    bench.round().await;
+    bench.advisories.add("org/app", "1.1", Severity::High);
+    bench.round().await;
+    let event = bench.event_of("urgent:").await;
+    // someone else's 🔕 does not count; an admin's, given while the bot was away, does
+    bench.taps.give(event.as_str(), ALICE, "🔕");
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(now.contains("**Security**"), "{now}");
+    bench.restart().await;
+    bench.taps.give(event.as_str(), ADMIN, "🔕");
+    insta::assert_snapshot!(
+        "ignored_with_seen",
+        bench.command(ALICE, "!updates ignored").await
+    );
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(!now.contains("**Security**"), "{now}");
+}
+
+#[tokio::test]
+async fn reading_is_for_members_changing_for_admins() {
+    let (bench, _) = bench_with_app().await;
+    bench.round().await;
+    insta::assert_snapshot!(
+        "refused",
+        bench.command(ALICE, "!updates snooze app 7d").await
+    );
+    bench.command(ALICE, "!updates ignore app").await;
+    bench.command(ALICE, "!updates check").await;
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(now.contains("app 1.0 → 1.1"), "{now}");
+    insta::assert_snapshot!("now", now);
+    insta::assert_snapshot!("component", bench.command(ALICE, "!updates app").await);
+    insta::assert_snapshot!("status", bench.command(ALICE, "!updates status").await);
+    insta::assert_snapshot!("help", bench.command(ALICE, "!updates help").await);
+    insta::assert_snapshot!(
+        "nothing_ignored",
+        bench.command(ALICE, "!updates ignored").await
+    );
+    // another bot's command is not ours
+    bench.no_answer(ALICE, "!garbage").await;
+}
+
+#[tokio::test]
+async fn names_that_mean_several_none_or_nonsense() {
+    let (bench, _) = bench_with_app().await;
+    bench.round().await;
+    // the stack covers two releases: reading lists them, changing refuses
+    insta::assert_snapshot!("several", bench.command(ALICE, "!updates web").await);
+    insta::assert_snapshot!(
+        "several_refused",
+        bench.command(ADMIN, "!updates snooze web 7d").await
+    );
+    insta::assert_snapshot!(
+        "unknown_name",
+        bench.command(ALICE, "!updates nothing-here").await
+    );
+    for (body, name) in [
+        ("!updates snooze app soon", "duration_words"),
+        ("!updates snooze app 0d", "duration_zero"),
+        ("!updates snooze app 99999w", "duration_huge"),
+        ("!updates snooze app", "snooze_usage"),
+        ("!updates resume", "resume_usage"),
+        ("!updates ignore db/postgres", "ignore_nothing_open"),
+    ] {
+        insta::assert_snapshot!(name, bench.command(ADMIN, body).await);
+    }
+    // a key always covers one
+    let answer = bench.command(ADMIN, "!updates snooze web/app 7d").await;
+    assert!(answer.contains("Snoozed until"), "{answer}");
+}
+
+#[tokio::test]
+async fn check_runs_a_round_and_answers_when_it_is_done() {
+    let (bench, _) = bench_with_app().await;
+    bench.at(T0 + 10 * HOUR);
+    let first = bench.command(ADMIN, "!updates check").await;
+    insta::assert_snapshot!("check", first);
+    bench.deliver_outbox().await;
+    assert_eq!(bench.messages().await.len(), 1);
+    // at once again: the round that just ended is the answer
+    insta::assert_snapshot!("check_again", bench.command(ADMIN, "!updates check").await);
+    // one component
+    let one = bench.command(ADMIN, "!updates check web/app").await;
+    assert!(one.contains("**app** · web/app"), "{one}");
+}
+
+#[tokio::test]
+async fn the_status_file_after_a_round() {
+    let (bench, _) = bench_with_app().await;
+    bench.round().await;
+    let metrics = crate::metrics::Metrics::new();
+    let core = bench.core();
+    metrics.publish(&core.snapshot().unwrap(), core.now());
+    let doc = mxbot_common::status::document("updates-bot", std::time::SystemTime::now());
+    let json = serde_json::to_value(&doc).unwrap();
+    let mut values = json!({
+        "labelled_gauges": json["labelled_gauges"],
+        "gauges": json["gauges"],
+    });
+    // the ages depend on the clock of the test
+    for gauge in values["gauges"].as_array_mut().unwrap() {
+        if gauge["name"] == "oldest_open_finding_age_seconds" {
+            gauge["value"] = json!("<age>");
+        }
+    }
+    insta::assert_json_snapshot!("status_file", values);
+}

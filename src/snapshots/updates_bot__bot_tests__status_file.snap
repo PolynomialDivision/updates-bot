@@ -1,0 +1,196 @@
+---
+source: src/bot_tests.rs
+expression: values
+---
+{
+  "gauges": [
+    {
+      "name": "inbound_panics",
+      "value": 0.0
+    },
+    {
+      "name": "inbound_undecrypted",
+      "value": 0.0
+    },
+    {
+      "name": "oldest_open_finding_age_seconds",
+      "value": "<age>"
+    },
+    {
+      "name": "last_complete_round_timestamp_seconds",
+      "value": 1796342400.0
+    },
+    {
+      "name": "stale_stacks",
+      "value": 0.0
+    }
+  ],
+  "labelled_gauges": [
+    {
+      "labels": [
+        "state"
+      ],
+      "name": "components",
+      "series": [
+        {
+          "value": 0.0,
+          "values": [
+            "absent"
+          ]
+        },
+        {
+          "value": 1.0,
+          "values": [
+            "current"
+          ]
+        },
+        {
+          "value": 0.0,
+          "values": [
+            "not_checked"
+          ]
+        },
+        {
+          "value": 0.0,
+          "values": [
+            "security"
+          ]
+        },
+        {
+          "value": 0.0,
+          "values": [
+            "unavailable"
+          ]
+        },
+        {
+          "value": 0.0,
+          "values": [
+            "unknown"
+          ]
+        },
+        {
+          "value": 0.0,
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "value": 1.0,
+          "values": [
+            "upgrade"
+          ]
+        }
+      ]
+    },
+    {
+      "labels": [
+        "level"
+      ],
+      "name": "open_findings",
+      "series": [
+        {
+          "value": 0.0,
+          "values": [
+            "commits"
+          ]
+        },
+        {
+          "value": 0.0,
+          "values": [
+            "rebuild"
+          ]
+        },
+        {
+          "value": 0.0,
+          "values": [
+            "security"
+          ]
+        },
+        {
+          "value": 1.0,
+          "values": [
+            "update"
+          ]
+        },
+        {
+          "value": 1.0,
+          "values": [
+            "upgrade"
+          ]
+        }
+      ]
+    },
+    {
+      "labels": [
+        "host"
+      ],
+      "name": "source_up",
+      "series": [
+        {
+          "value": 1.0,
+          "values": [
+            "api.github.com"
+          ]
+        },
+        {
+          "value": 1.0,
+          "values": [
+            "registry.example"
+          ]
+        }
+      ]
+    },
+    {
+      "labels": [
+        "host"
+      ],
+      "name": "source_failed_checks",
+      "series": [
+        {
+          "value": 0.0,
+          "values": [
+            "api.github.com"
+          ]
+        },
+        {
+          "value": 0.0,
+          "values": [
+            "registry.example"
+          ]
+        }
+      ]
+    },
+    {
+      "labels": [
+        "stack",
+        "component",
+        "installed",
+        "available",
+        "level"
+      ],
+      "name": "component",
+      "series": [
+        {
+          "value": 1.0,
+          "values": [
+            "web",
+            "web/app",
+            "1.0",
+            "2.0",
+            "upgrade"
+          ]
+        },
+        {
+          "value": 1.0,
+          "values": [
+            "web",
+            "web/postgres",
+            "16.4",
+            "",
+            "current"
+          ]
+        }
+      ]
+    }
+  ]
+}

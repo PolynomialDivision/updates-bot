@@ -1,0 +1,9 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::unknown_name(\"<script>**x**</script>\"))"
+---
+msgtype: m.notice
+--- body
+Nothing is called "<script>**x**</script>". `!updates` lists what is open; a name is a key (stack/name), an image or a stack.
+--- html
+<p>Nothing is called "&lt;script&gt;**x**&lt;/script&gt;". <code>!updates</code> lists what is open; a name is a key (stack/name), an image or a stack.</p>

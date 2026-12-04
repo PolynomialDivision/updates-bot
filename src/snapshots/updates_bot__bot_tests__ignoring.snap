@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ADMIN, \"!updates ignore app 1.1\").await"
+---
+msgtype: m.notice
+--- body
+Ignored for web/app: 1.1.
+--- html
+<p>Ignored for web/app: 1.1.</p>

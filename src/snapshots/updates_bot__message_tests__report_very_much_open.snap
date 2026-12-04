@@ -1,0 +1,68 @@
+---
+source: src/message_tests.rs
+expression: report
+---
+msgtype: m.text
+--- body
+**Software updates** · 60 new, 60 open
+
+**With the next update run** (40)
+- app01 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app02 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app04 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app05 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app07 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app08 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app10 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app11 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app13 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app14 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app16 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app17 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app19 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app20 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app22 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app23 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app25 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app26 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app28 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app29 1.0 → 2.0 · [notes](https://github.com/example/app/releases/tag/2.0) · new
+
+**Needs a decision** (20)
+- app00 1.0 → 2.0 · major · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app03 1.0 → 2.0 · major · [notes](https://github.com/example/app/releases/tag/2.0) · new
+- app06 1.0 → 2.0 · major · [notes](https://github.com/example/app/releases/tag/2.0) · new
+
+and 37 more: `!updates`
+--- html
+<p><strong>Software updates</strong> · 60 new, 60 open</p>
+<p><strong>With the next update run</strong> (40)</p>
+<ul>
+<li>app01 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app02 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app04 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app05 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app07 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app08 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app10 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app11 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app13 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app14 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app16 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app17 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app19 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app20 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app22 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app23 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app25 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app26 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app28 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app29 1.0 → 2.0 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+</ul>
+<p><strong>Needs a decision</strong> (20)</p>
+<ul>
+<li>app00 1.0 → 2.0 · major · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app03 1.0 → 2.0 · major · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+<li>app06 1.0 → 2.0 · major · <a href="https://github.com/example/app/releases/tag/2.0">notes</a> · new</li>
+</ul>
+<p>and 37 more: <code>!updates</code></p>

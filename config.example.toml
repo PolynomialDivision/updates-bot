@@ -1,0 +1,70 @@
+[matrix]
+homeserver = "https://matrix.example.org"
+user_id = "@updates-bot:example.org"
+# Secrets may instead come from MATRIX_ACCESS_TOKEN / MATRIX_RECOVERY_KEY.
+access_token = "YOUR_ACCESS_TOKEN"
+device_id = "YOUR_DEVICE_ID"
+
+[security]
+# Users allowed to run the changing commands (!updates check, snooze, ignore, resume), in the
+# room or privately in a direct chat with the bot.
+admin_users = ["@you:example.org"]
+# Users allowed to invite the bot ("all" = anyone, [] = nobody).
+allowed_inviters = ["@you:example.org"]
+# Rooms the bot may join: its report room. Required.
+allowed_rooms = ["!REPLACE_ME:example.org"]
+
+[updates]
+# The room the reports go to; its members may ask (!updates).
+room = "!REPLACE_ME:example.org"
+# The software directory the deploy writes (one <stack>.json per stack), mounted read-only.
+software = "/software"
+# The engine's database (findings, decisions); default: updates.sqlite in the store directory.
+# database = "/app/store/updates.sqlite"
+# Time between two rounds, varied by a tenth either way: 30m, 6h, 1d.
+interval = "6h"
+# The weekly report, sent only when something new came up, in the bot's time zone.
+report_day = "monday"
+report_time = "09:00"
+# Nothing new but findings open: a report as a reminder once the last is this many weeks old.
+reminder_weeks = 4
+# An urgent finding (a security fix ready to install) is told at once, but only between these
+# times; outside them at the next start.
+urgent_hours = "08:00-22:00"
+# IANA zone of the times above (default: TZ, else Europe/Berlin).
+# timezone = "Europe/Berlin"
+
+[check]
+# The platform the server runs images for: a candidate without an image for it waits.
+platform = "linux/amd64"
+# Components checked at once.
+# parallel = 6
+# A GitHub token without scopes: 5,000 requests an hour instead of 60, for release notes and
+# followed branches. Optional.
+# github_token = "github_pat_..."
+
+# Logins for registries that refuse anonymous reads, or to raise their limits. Optional.
+# [[registries]]
+# host = "registry-1.docker.io"
+# username = "someone"
+# password = "an access token"
+
+# Rules (contract 2), the first match per setting wins: how versions are read, which series,
+# what is grouped. Examples:
+[[rules]]  # these migrate their data on start: an upgrade is a decision
+match = ["docker.io/library/postgres", "ghcr.io/example/app"]
+stateful = true
+
+[[rules]]  # images released together: one line in the report
+match = ["ghcr.io/example/app-*"]
+group = "app"
+
+[[rules]]  # tags <version>-lsNNN
+match = ["lscr.io/linuxserver/**"]
+versioning = 'regex:^v?(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:-r\d+)?-ls(?<build>\d+)$'
+lookup_name = "ghcr.io/linuxserver/{path}"
+
+[[rules]]  # own images: the update is a newer commit on the branch
+match = ["example/**"]
+follow = "commit"
+repository = "https://github.com/example/{path}"

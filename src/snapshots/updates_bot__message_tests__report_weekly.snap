@@ -1,0 +1,44 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::report(&board, Heading::Weekly))"
+---
+msgtype: m.text
+--- body
+**Software updates** · 2 new, 8 open
+
+**Security** (1)
+- authentik 2026.8.7 → 2026.8.9 · GHSA-xxxx-xxxx-xxxx, high · [advisory](https://github.com/goauthentik/authentik/security/advisories/GHSA-xxxx-xxxx-xxxx)
+
+**With the next update run** (4)
+- grafana 13.3.2 → 13.3.4 · [notes](https://github.com/example/app/releases/tag/13.3.4) · new
+- jitsi stable-11509-1 → stable-11510 · [notes](https://github.com/example/app/releases/tag/stable-11510) · ×4 · new
+- authentik 2026.8.7 → 2026.8.9 · [notes](https://github.com/example/app/releases/tag/2026.8.9)
+- postgres 19.0-alpine · rebuilt · 4 stacks
+
+**Needs a decision** (2)
+- authentik 2026.8.7 → 2026.10.3 · new series, newest 2026.11.2 · [notes](https://github.com/example/app/releases/tag/2026.10.3)
+- nextcloud 35.0.3-fpm → 36.0.1-fpm · major · [notes](https://github.com/example/app/releases/tag/36.0.1-fpm)
+
+Behind their branch: calendar-bot 3 commits
+
+1 could not be checked · `!updates status`
+--- html
+<p><strong>Software updates</strong> · 2 new, 8 open</p>
+<p><strong>Security</strong> (1)</p>
+<ul>
+<li>authentik 2026.8.7 → 2026.8.9 · GHSA-xxxx-xxxx-xxxx, high · <a href="https://github.com/goauthentik/authentik/security/advisories/GHSA-xxxx-xxxx-xxxx">advisory</a></li>
+</ul>
+<p><strong>With the next update run</strong> (4)</p>
+<ul>
+<li>grafana 13.3.2 → 13.3.4 · <a href="https://github.com/example/app/releases/tag/13.3.4">notes</a> · new</li>
+<li>jitsi stable-11509-1 → stable-11510 · <a href="https://github.com/example/app/releases/tag/stable-11510">notes</a> · ×4 · new</li>
+<li>authentik 2026.8.7 → 2026.8.9 · <a href="https://github.com/example/app/releases/tag/2026.8.9">notes</a></li>
+<li>postgres 19.0-alpine · rebuilt · 4 stacks</li>
+</ul>
+<p><strong>Needs a decision</strong> (2)</p>
+<ul>
+<li>authentik 2026.8.7 → 2026.10.3 · new series, newest 2026.11.2 · <a href="https://github.com/example/app/releases/tag/2026.10.3">notes</a></li>
+<li>nextcloud 35.0.3-fpm → 36.0.1-fpm · major · <a href="https://github.com/example/app/releases/tag/36.0.1-fpm">notes</a></li>
+</ul>
+<p>Behind their branch: calendar-bot 3 commits</p>
+<p>1 could not be checked · <code>!updates status</code></p>

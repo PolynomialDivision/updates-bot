@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ADMIN, \"!updates check\").await"
+---
+msgtype: m.notice
+--- body
+A round finished 0 min ago: 2 checked, nothing new.
+--- html
+<p>A round finished 0 min ago: 2 checked, nothing new.</p>

@@ -1,0 +1,15 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ADMIN, \"!updates snooze web 7d\").await"
+---
+msgtype: m.notice
+--- body
+"web" means 2 components: say which (a key covers one):
+- web/app · app 1.0 · 2 open
+- web/postgres · postgres 16.4
+--- html
+<p>"web" means 2 components: say which (a key covers one):</p>
+<ul>
+<li>web/app · app 1.0 · 2 open</li>
+<li>web/postgres · postgres 16.4</li>
+</ul>

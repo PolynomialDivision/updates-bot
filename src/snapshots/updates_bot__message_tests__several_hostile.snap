@@ -1,0 +1,19 @@
+---
+source: src/message_tests.rs
+expression: shown(&several)
+---
+msgtype: m.notice
+--- body
+"evil" means 4 components:
+- evil/0 · b> **bold** [link](https://evil.example) <b>html</b> · 1 open
+- evil/1 · @room @admin:example.org @room @admin:example.org · 1 open
+- evil/2 · `code` ~~strike~~ _x_ # heading `code` ~~strike~~ _x_ # heading · 1 open
+- evil/3 · xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… · 1 open
+--- html
+<p>"evil" means 4 components:</p>
+<ul>
+<li>evil/0 · b&gt; **bold** [link](https://evil.example) &lt;b&gt;html&lt;/b&gt; · 1 open</li>
+<li>evil/1 · @room @admin:example.org @room @admin:example.org · 1 open</li>
+<li>evil/2 · `code` ~~strike~~ _x_ # heading `code` ~~strike~~ _x_ # heading · 1 open</li>
+<li>evil/3 · xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… · 1 open</li>
+</ul>

@@ -1,0 +1,13 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::urgent(&urgent))"
+---
+msgtype: m.text
+--- body
+**Security fix ready to install**
+- authentik 2026.8.7 → 2026.8.9 · GHSA-xxxx-xxxx-xxxx, high · [advisory](https://github.com/goauthentik/authentik/security/advisories/GHSA-xxxx-xxxx-xxxx)
+--- html
+<p><strong>Security fix ready to install</strong></p>
+<ul>
+<li>authentik 2026.8.7 → 2026.8.9 · GHSA-xxxx-xxxx-xxxx, high · <a href="https://github.com/goauthentik/authentik/security/advisories/GHSA-xxxx-xxxx-xxxx">advisory</a></li>
+</ul>

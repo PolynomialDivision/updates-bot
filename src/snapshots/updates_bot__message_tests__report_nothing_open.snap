@@ -1,0 +1,9 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::report(&board, Heading::Weekly))"
+---
+msgtype: m.text
+--- body
+**Software updates** · nothing open
+--- html
+<p><strong>Software updates</strong> · nothing open</p>

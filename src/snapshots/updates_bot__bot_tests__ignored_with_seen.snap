@@ -1,0 +1,13 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ALICE, \"!updates ignored\").await"
+---
+msgtype: m.notice
+--- body
+**Snoozed and ignored**
+- web/app · GHSA-abcd-1234-wxyz seen (🔕) · by @admin:example.org on 2026-12-04
+--- html
+<p><strong>Snoozed and ignored</strong></p>
+<ul>
+<li>web/app · GHSA-abcd-1234-wxyz seen (🔕) · by @admin:example.org on 2026-12-04</li>
+</ul>

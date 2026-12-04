@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ADMIN, body).await"
+---
+msgtype: m.notice
+--- body
+Nothing is called "db/postgres". `!updates` lists what is open; a name is a key (stack/name), an image or a stack.
+--- html
+<p>Nothing is called "db/postgres". <code>!updates</code> lists what is open; a name is a key (stack/name), an image or a stack.</p>

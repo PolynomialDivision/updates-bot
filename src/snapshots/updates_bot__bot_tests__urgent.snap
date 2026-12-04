@@ -1,0 +1,13 @@
+---
+source: src/bot_tests.rs
+expression: "rendered[1]"
+---
+msgtype: m.text
+--- body
+**Security fix ready to install**
+- app 1.0 → 1.1 · GHSA-abcd-1234-wxyz, high · [advisory](https://github.com/example/app/security/advisories/GHSA-abcd-1234-wxyz)
+--- html
+<p><strong>Security fix ready to install</strong></p>
+<ul>
+<li>app 1.0 → 1.1 · GHSA-abcd-1234-wxyz, high · <a href="https://github.com/example/app/security/advisories/GHSA-abcd-1234-wxyz">advisory</a></li>
+</ul>

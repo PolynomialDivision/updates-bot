@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: first
+---
+msgtype: m.notice
+--- body
+Round done in 0 s: 2 checked, nothing new.
+--- html
+<p>Round done in 0 s: 2 checked, nothing new.</p>

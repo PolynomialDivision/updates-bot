@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ADMIN, body).await"
+---
+msgtype: m.notice
+--- body
+Usage: !updates resume <name>
+--- html
+<p>Usage: !updates resume &lt;name&gt;</p>

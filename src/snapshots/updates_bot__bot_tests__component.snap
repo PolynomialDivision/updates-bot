@@ -1,0 +1,17 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ALICE, \"!updates app\").await"
+---
+msgtype: m.notice
+--- body
+**app** · web/app  
+Installed 1.0 (sha256:e9d09c28ea80)  
+Update 1.1 · seen since 2026-12-04 · [notes](https://github.com/example/app/releases/tag/1.1)  
+Upgrade, newest 2.0 (major) · seen since 2026-12-04 · [notes](https://github.com/example/app/releases/tag/2.0)  
+Checked 2026-12-04 00:00 · [source](https://github.com/example/app)
+--- html
+<p><strong>app</strong> · web/app<br />
+Installed 1.0 (sha256:e9d09c28ea80)<br />
+Update 1.1 · seen since 2026-12-04 · <a href="https://github.com/example/app/releases/tag/1.1">notes</a><br />
+Upgrade, newest 2.0 (major) · seen since 2026-12-04 · <a href="https://github.com/example/app/releases/tag/2.0">notes</a><br />
+Checked 2026-12-04 00:00 · <a href="https://github.com/example/app">source</a></p>

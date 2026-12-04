@@ -1,0 +1,41 @@
+---
+source: src/message_tests.rs
+expression: "all.join(\"\\n\\n=====\\n\\n\")"
+---
+msgtype: m.notice
+--- body
+Snoozed until 2026-12-11 00:00: auth/authentik. An urgent security fix still breaks through.
+--- html
+<p>Snoozed until 2026-12-11 00:00: auth/authentik. An urgent security fix still breaks through.</p>
+
+=====
+
+msgtype: m.notice
+--- body
+Ignored for auth/authentik: 2026.11.2, everything.
+--- html
+<p>Ignored for auth/authentik: 2026.11.2, everything.</p>
+
+=====
+
+msgtype: m.notice
+--- body
+Nothing was snoozed or ignored for auth/authentik.
+--- html
+<p>Nothing was snoozed or ignored for auth/authentik.</p>
+
+=====
+
+msgtype: m.notice
+--- body
+Round done in 42 s: 140 checked, 2 could not be, 3 not reported yet.
+--- html
+<p>Round done in 42 s: 140 checked, 2 could not be, 3 not reported yet.</p>
+
+=====
+
+msgtype: m.notice
+--- body
+A round finished 3 min ago: 140 checked, nothing new.
+--- html
+<p>A round finished 3 min ago: 140 checked, nothing new.</p>

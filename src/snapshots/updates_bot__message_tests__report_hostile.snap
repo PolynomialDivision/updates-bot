@@ -1,0 +1,22 @@
+---
+source: src/message_tests.rs
+expression: report
+---
+msgtype: m.text
+--- body
+**Software updates** · 4 new, 4 open
+
+**With the next update run** (4)
+- @room @admin:example.org @room @admin:example.org → @room @admin:example.org · new
+- `code` ~~strike~~ _x_ # heading `code` ~~strike~~ _x_ # heading → `code` ~~strike~~ _x_ # heading · new
+- b> **bold** [link](https://evil.example) <b>html</b> → **bold** [link](https://evil.example) <b>html</b> · new
+- xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… → xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… · [notes](https://example.org/fine) · new
+--- html
+<p><strong>Software updates</strong> · 4 new, 4 open</p>
+<p><strong>With the next update run</strong> (4)</p>
+<ul>
+<li>@room @admin:example.org @room @admin:example.org → @room @admin:example.org · new</li>
+<li>`code` ~~strike~~ _x_ # heading `code` ~~strike~~ _x_ # heading → `code` ~~strike~~ _x_ # heading · new</li>
+<li>b&gt; **bold** [link](https://evil.example) &lt;b&gt;html&lt;/b&gt; → **bold** [link](https://evil.example) &lt;b&gt;html&lt;/b&gt; · new</li>
+<li>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… → xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… · <a href="https://example.org/fine">notes</a> · new</li>
+</ul>

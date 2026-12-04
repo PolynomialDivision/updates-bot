@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ALICE, \"!updates nothing-here\").await"
+---
+msgtype: m.notice
+--- body
+Nothing is called "nothing-here". `!updates` lists what is open; a name is a key (stack/name), an image or a stack.
+--- html
+<p>Nothing is called "nothing-here". <code>!updates</code> lists what is open; a name is a key (stack/name), an image or a stack.</p>

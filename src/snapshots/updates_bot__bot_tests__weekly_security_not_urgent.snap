@@ -1,0 +1,32 @@
+---
+source: src/bot_tests.rs
+expression: "bench.rendered().await[1]"
+---
+msgtype: m.text
+--- body
+**Software updates** · 2 new, 4 open
+
+**Security** (2)
+- app 1.0 → 1.1 · GHSA-abcd-1234-wxyz, moderate · [advisory](https://github.com/example/app/security/advisories/GHSA-abcd-1234-wxyz) · new
+- postgres 16.4 · fixed in 16.5, no image yet · GHSA-abcd-1234-wxyz, critical · [advisory](https://github.com/example/app/security/advisories/GHSA-abcd-1234-wxyz) · new
+
+**With the next update run** (1)
+- app 1.0 → 1.1 · [notes](https://github.com/example/app/releases/tag/1.1)
+
+**Needs a decision** (1)
+- app 1.0 → 2.0 · major · [notes](https://github.com/example/app/releases/tag/2.0)
+--- html
+<p><strong>Software updates</strong> · 2 new, 4 open</p>
+<p><strong>Security</strong> (2)</p>
+<ul>
+<li>app 1.0 → 1.1 · GHSA-abcd-1234-wxyz, moderate · <a href="https://github.com/example/app/security/advisories/GHSA-abcd-1234-wxyz">advisory</a> · new</li>
+<li>postgres 16.4 · fixed in 16.5, no image yet · GHSA-abcd-1234-wxyz, critical · <a href="https://github.com/example/app/security/advisories/GHSA-abcd-1234-wxyz">advisory</a> · new</li>
+</ul>
+<p><strong>With the next update run</strong> (1)</p>
+<ul>
+<li>app 1.0 → 1.1 · <a href="https://github.com/example/app/releases/tag/1.1">notes</a></li>
+</ul>
+<p><strong>Needs a decision</strong> (1)</p>
+<ul>
+<li>app 1.0 → 2.0 · major · <a href="https://github.com/example/app/releases/tag/2.0">notes</a></li>
+</ul>

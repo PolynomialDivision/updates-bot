@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ADMIN, body).await"
+---
+msgtype: m.notice
+--- body
+Not a duration from 1h to 52w: "soon". Say 7d or 4w.
+--- html
+<p>Not a duration from 1h to 52w: "soon". Say 7d or 4w.</p>

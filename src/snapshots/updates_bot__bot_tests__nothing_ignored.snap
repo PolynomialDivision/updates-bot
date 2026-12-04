@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ALICE, \"!updates ignored\").await"
+---
+msgtype: m.notice
+--- body
+Nothing is snoozed or ignored.
+--- html
+<p>Nothing is snoozed or ignored.</p>

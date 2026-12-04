@@ -1,0 +1,15 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::component(&snapshot, own, &told(&[30]), &times(), T0))"
+---
+msgtype: m.notice
+--- body
+**calendar-bot** · bots/calendar-bot  
+Installed sha-008228e445a9 (sha256:0123456789ab)  
+3 commits on main · seen since 2026-12-01 · [compare](https://github.com/example/calendar-bot/compare/008228e445a9...0123456789abcdef)  
+Checked 2026-12-04 00:00 · [source](https://github.com/example/app)
+--- html
+<p><strong>calendar-bot</strong> · bots/calendar-bot<br />
+Installed sha-008228e445a9 (sha256:0123456789ab)<br />
+3 commits on main · seen since 2026-12-01 · <a href="https://github.com/example/calendar-bot/compare/008228e445a9...0123456789abcdef">compare</a><br />
+Checked 2026-12-04 00:00 · <a href="https://github.com/example/app">source</a></p>

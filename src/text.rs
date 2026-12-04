@@ -3,11 +3,13 @@
 use std::fmt::Write as _;
 
 use updates_engine::{
-    check::{ComponentReport, Status},
+    check::{ComponentReport, Snapshot, Status},
     clock::rfc3339,
-    store::Offer,
+    store::{Decided, Offer},
     RoundReport,
 };
+
+use crate::messages::Times;
 
 type Belongs = fn(&Status) -> bool;
 
@@ -175,4 +177,28 @@ fn short(text: &str) -> &str {
     } else {
         text
     }
+}
+
+/// The admins' decisions in force, as the store keeps them for the bot.
+pub fn decisions(snapshot: &Snapshot, times: &Times) -> String {
+    if snapshot.decisions.is_empty() {
+        return String::new();
+    }
+    let mut out = String::from("\nDecisions\n");
+    for d in &snapshot.decisions {
+        let what = match &d.what {
+            Decided::Snooze { until } => format!("snoozed until {}", times.at(*until)),
+            Decided::Ignore { version: Some(v) } => format!("{v} ignored"),
+            Decided::Ignore { version: None } => "ignored completely".to_owned(),
+            Decided::Acknowledge { finding } => format!("finding {finding} seen"),
+        };
+        let _ = writeln!(
+            out,
+            "  {}: {what} (by {}, {})",
+            d.component_id,
+            d.made_by,
+            times.day(d.made_at)
+        );
+    }
+    out
 }

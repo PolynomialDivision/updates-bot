@@ -1,0 +1,12 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ALICE, \"!updates\").await"
+---
+msgtype: m.notice
+--- body
+**Software updates** · nothing open
+
+1 snoozed or ignored · `!updates ignored`
+--- html
+<p><strong>Software updates</strong> · nothing open</p>
+<p>1 snoozed or ignored · <code>!updates ignored</code></p>

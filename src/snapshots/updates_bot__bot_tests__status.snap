@@ -1,0 +1,22 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ALICE, \"!updates status\").await"
+---
+msgtype: m.notice
+--- body
+**Status**  
+Last round 2026-12-04 00:00  
+2 components: 1 current, 1 upgrade
+
+**Sources**
+- api.github.com ok
+- registry.example ok
+--- html
+<p><strong>Status</strong><br />
+Last round 2026-12-04 00:00<br />
+2 components: 1 current, 1 upgrade</p>
+<p><strong>Sources</strong></p>
+<ul>
+<li>api.github.com ok</li>
+<li>registry.example ok</li>
+</ul>

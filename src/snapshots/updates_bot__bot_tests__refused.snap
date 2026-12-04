@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ALICE, \"!updates snooze app 7d\").await"
+---
+msgtype: m.notice
+--- body
+Only an admin can do that.
+--- html
+<p>Only an admin can do that.</p>

@@ -1,0 +1,27 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::component(&snapshot, c, &told(&[1, 2]), &times(), T0))"
+---
+msgtype: m.notice
+--- body
+**authentik** · auth/authentik  
+Installed 2026.8.7 (sha256:0123456789ab) · migrates its data on start  
+Update 2026.8.9 · seen since 2026-12-01 · [notes](https://github.com/example/app/releases/tag/2026.8.9)  
+Upgrade, next step 2026.10.3 · seen since 2026-12-01 · [notes](https://github.com/example/app/releases/tag/2026.10.3)  
+Upgrade, newest 2026.11.2 · seen since 2026-12-01 · [notes](https://github.com/example/app/releases/tag/2026.11.2) · hidden  
+Security GHSA-xxxx-xxxx-xxxx, high, fixed in 2026.8.9 · seen since 2026-12-01 · [advisory](https://github.com/goauthentik/authentik/security/advisories/GHSA-xxxx-xxxx-xxxx) · new  
+Waiting: 2026.11.3, no linux/amd64 image yet  
+Checked 2026-12-04 00:00 · [source](https://github.com/example/app)  
+Rule: Upgrade one series at a time.  
+Ignored: 2026.11.2
+--- html
+<p><strong>authentik</strong> · auth/authentik<br />
+Installed 2026.8.7 (sha256:0123456789ab) · migrates its data on start<br />
+Update 2026.8.9 · seen since 2026-12-01 · <a href="https://github.com/example/app/releases/tag/2026.8.9">notes</a><br />
+Upgrade, next step 2026.10.3 · seen since 2026-12-01 · <a href="https://github.com/example/app/releases/tag/2026.10.3">notes</a><br />
+Upgrade, newest 2026.11.2 · seen since 2026-12-01 · <a href="https://github.com/example/app/releases/tag/2026.11.2">notes</a> · hidden<br />
+Security GHSA-xxxx-xxxx-xxxx, high, fixed in 2026.8.9 · seen since 2026-12-01 · <a href="https://github.com/goauthentik/authentik/security/advisories/GHSA-xxxx-xxxx-xxxx">advisory</a> · new<br />
+Waiting: 2026.11.3, no linux/amd64 image yet<br />
+Checked 2026-12-04 00:00 · <a href="https://github.com/example/app">source</a><br />
+Rule: Upgrade one series at a time.<br />
+Ignored: 2026.11.2</p>

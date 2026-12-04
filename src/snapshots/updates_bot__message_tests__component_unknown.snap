@@ -1,0 +1,13 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::component(&snapshot, broken, &HashSet::new(), &times(), T0))"
+---
+msgtype: m.notice
+--- body
+**thing** · misc/thing  
+Installed latest (sha256:0123456789ab)  
+Cannot be checked: the tag "latest" is no version · [source](https://github.com/example/app)
+--- html
+<p><strong>thing</strong> · misc/thing<br />
+Installed latest (sha256:0123456789ab)<br />
+Cannot be checked: the tag "latest" is no version · <a href="https://github.com/example/app">source</a></p>

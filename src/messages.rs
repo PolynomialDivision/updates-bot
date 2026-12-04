@@ -1,0 +1,628 @@
+//! Every text the bot sends. Values from outside (tags, names, reasons, URLs) only ever go in
+//! as text through `format::Text`, never as markup.
+
+use std::collections::HashSet;
+
+use chrono::{DateTime, Utc};
+use mxbot_common::{
+    clock::Zone,
+    format::{Message, Text},
+};
+use updates_engine::{
+    check::{ComponentReport, Snapshot, Status},
+    clock::Timestamp,
+    store::{Decided, Slot},
+    versions::Change,
+};
+
+use crate::view::{self, Board, Line, Section};
+
+/// Lines a report shows at most (section titles and items); the rest is "and n more".
+pub const MAX_LINES: usize = 25;
+
+/// Which report.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Heading {
+    First,
+    Weekly,
+    Reminder,
+    /// `!updates`: everything, nothing cut.
+    Now,
+}
+
+const SECTIONS: [(Section, &str); 3] = [
+    (Section::Security, "Security"),
+    (Section::NextRun, "With the next update run"),
+    (Section::Decision, "Needs a decision"),
+];
+
+pub fn report(board: &Board, heading: Heading) -> Message {
+    Message::markdown(report_text(board, heading))
+}
+
+fn report_text(board: &Board, heading: Heading) -> Text {
+    let open = board.lines.len();
+    let new = board.new_lines();
+    let mut text = Text::new().markup("**Software updates**");
+    text = match heading {
+        Heading::First => text.markup(" · first inventory"),
+        Heading::Reminder => text.markup(" · reminder"),
+        Heading::Weekly | Heading::Now => text,
+    };
+    text = if open == 0 {
+        text.markup(" · nothing open")
+    } else if new > 0 && heading != Heading::First {
+        text.push(format!(" · {new} new, {open} open"))
+    } else {
+        text.push(format!(" · {open} open"))
+    };
+    let shown = shares(board, heading);
+    let mut cut = 0;
+    for ((section, title), show) in SECTIONS.into_iter().zip(shown) {
+        let lines = board.in_section(section);
+        if lines.is_empty() {
+            continue;
+        }
+        text = text
+            .markup("\n\n")
+            .bold(title)
+            .push(format!(" ({})", lines.len()));
+        cut += lines.len() - show;
+        for line in lines.into_iter().take(show) {
+            text = item(text.markup("\n- "), line, heading != Heading::First);
+        }
+    }
+    let branch = board.in_section(Section::Branch);
+    if !branch.is_empty() {
+        text = text.markup("\n\n").push("Behind their branch: ");
+        for (n, line) in branch.iter().enumerate() {
+            if n > 0 {
+                text = text.push(", ");
+            }
+            text = text.push(format!(
+                "{} {}",
+                line.name,
+                commits(line.commits, line.diverged)
+            ));
+        }
+    }
+    if cut > 0 {
+        text = text
+            .markup("\n\n")
+            .push(format!("and {cut} more: "))
+            .markup("`!updates`");
+    }
+    let mut footer = Vec::new();
+    if board.unchecked > 0 {
+        footer.push((
+            format!("{} could not be checked · ", board.unchecked),
+            "`!updates status`",
+        ));
+    }
+    if board.hidden > 0 {
+        footer.push((
+            format!("{} snoozed or ignored · ", board.hidden),
+            "`!updates ignored`",
+        ));
+    }
+    for (n, (words, command)) in footer.into_iter().enumerate() {
+        text = text.markup(if n == 0 { "\n\n" } else { "  \n" });
+        text = text.push(words).markup(command);
+    }
+    text
+}
+
+/// How many lines of each section a report shows: every security line, then at least a few
+/// of each other section, then more in order, within [`MAX_LINES`] (titles count).
+fn shares(board: &Board, heading: Heading) -> [usize; 3] {
+    let sizes = SECTIONS.map(|(section, _)| board.in_section(section).len());
+    if heading == Heading::Now {
+        return sizes;
+    }
+    let titles = sizes.iter().filter(|n| **n > 0).count();
+    let mut shown = [sizes[0], sizes[1].min(3), sizes[2].min(3)];
+    let mut left = MAX_LINES.saturating_sub(titles + shown.iter().sum::<usize>());
+    for n in 1..3 {
+        let more = (sizes[n] - shown[n]).min(left);
+        shown[n] += more;
+        left -= more;
+    }
+    shown
+}
+
+fn commits(commits: Option<u64>, diverged: bool) -> String {
+    let mut text = match commits {
+        Some(1) => "1 commit".to_owned(),
+        Some(n) => format!("{n} commits"),
+        None => "behind".to_owned(),
+    };
+    if diverged {
+        text.push_str(", diverged");
+    }
+    text
+}
+
+/// One release line: `name installed → target · what · [link] · ×n · new`.
+fn item(mut text: Text, line: &Line, mark_new: bool) -> Text {
+    text = text.push(format!("{} {}", line.name, line.installed));
+    match line.slot {
+        Slot::Rebuild => text = text.push(" · rebuilt"),
+        Slot::Security => {
+            let (id, advisory) = line.advisory.as_ref().expect("a security line");
+            match (&advisory.installable, &advisory.fixed) {
+                (Some(tag), _) => text = text.push(format!(" → {tag}")),
+                (None, Some(fixed)) => {
+                    text = text.push(format!(" · fixed in {fixed}, no image yet"));
+                }
+                (None, None) => text = text.push(" · no fix yet"),
+            }
+            text = text.push(format!(" · {id}, {}", advisory.severity.as_str()));
+        }
+        _ => text = text.push(format!(" → {}", line.target)),
+    }
+    if matches!(line.slot, Slot::NextSeries | Slot::Upgrade) {
+        text = text.push(if line.change == Change::Major {
+            " · major"
+        } else {
+            " · new series"
+        });
+        if let Some(newest) = &line.newest {
+            text = text.push(format!(", newest {newest}"));
+        }
+    }
+    if let Some(url) = &line.link {
+        let label = if line.slot == Slot::Security {
+            "advisory"
+        } else {
+            "notes"
+        };
+        text = text.push(" · ").link(label, url);
+    }
+    if line.components.len() > 1 {
+        text = text.push(if line.stacks.len() > 1 {
+            format!(" · {} stacks", line.stacks.len())
+        } else {
+            format!(" · ×{}", line.components.len())
+        });
+    }
+    if mark_new && line.new {
+        text = text.push(" · new");
+    }
+    text
+}
+
+/// An urgent message: the security fixes ready to install that no message told yet.
+pub fn urgent(lines: &[&Line]) -> Message {
+    let mut text = Text::new()
+        .markup("**Security fix ready to install**")
+        .push(if lines.len() > 1 {
+            format!(" ({})", lines.len())
+        } else {
+            String::new()
+        });
+    for line in lines {
+        text = item(text.markup("\n- "), line, false);
+    }
+    Message::markdown(text)
+}
+
+// ── answers ────────────────────────────────────────────────────────────────────────────
+
+pub struct Times(pub Zone);
+
+impl Times {
+    pub fn at(&self, t: Timestamp) -> String {
+        self.local(t).format("%Y-%m-%d %H:%M").to_string()
+    }
+
+    pub fn day(&self, t: Timestamp) -> String {
+        self.local(t).format("%Y-%m-%d").to_string()
+    }
+
+    fn local(&self, t: Timestamp) -> chrono::NaiveDateTime {
+        self.0
+            .local(DateTime::<Utc>::from_timestamp(t, 0).unwrap_or_default())
+    }
+}
+
+/// `!updates <name>` for one component.
+pub fn component(
+    snapshot: &Snapshot,
+    c: &ComponentReport,
+    told: &HashSet<i64>,
+    times: &Times,
+    now: Timestamp,
+) -> Message {
+    let mut text = Text::new()
+        .bold(view::display_name(c))
+        .push(format!(" · {}", c.id));
+    text = text
+        .markup("  \n")
+        .push(format!("Installed {}", view::clip(&c.installed)));
+    if let Some(digest) = &c.digest {
+        text = text.push(format!(" ({})", view::short_digest(digest)));
+    }
+    if c.stateful {
+        text = text.push(" · migrates its data on start");
+    }
+    let mut findings: Vec<_> = c.findings.iter().collect();
+    findings.sort_by_key(|f| (f.slot, f.id));
+    for f in findings {
+        text = text.markup("  \n");
+        let hidden = snapshot.decisions.iter().any(|d| d.hides(f, now));
+        text = match f.slot {
+            Slot::Rebuild => text.push("Rebuilt under the same tag"),
+            Slot::Update => text.push(format!("Update {}", view::clip(&f.target))),
+            Slot::NextSeries => text.push(format!("Upgrade, next step {}", view::clip(&f.target))),
+            Slot::Upgrade => text.push(format!("Upgrade, newest {}", view::clip(&f.target))),
+            Slot::Commits => text.push(format!(
+                "{} on {}",
+                commits(f.detail.commits, f.detail.diverged),
+                f.target
+            )),
+            Slot::Security => {
+                let advisory = f.detail.advisory.as_ref();
+                let mut words = format!(
+                    "Security {}, {}",
+                    f.target,
+                    advisory.map_or("unknown", |a| a.severity.as_str())
+                );
+                match advisory.map(|a| (&a.installable, &a.fixed)) {
+                    Some((Some(tag), _)) => words.push_str(&format!(", fixed in {tag}")),
+                    Some((None, Some(fixed))) => {
+                        words.push_str(&format!(", fixed in {fixed} (no image yet)"));
+                    }
+                    _ => words.push_str(", no fix yet"),
+                }
+                text.push(words)
+            }
+        };
+        if matches!(f.slot, Slot::NextSeries | Slot::Upgrade) && f.change == Change::Major {
+            text = text.push(" (major)");
+        }
+        text = text.push(format!(" · seen since {}", times.day(f.first_seen)));
+        let link = match &f.detail.advisory {
+            Some(a) => a.url.clone(),
+            None => f.detail.notes.clone(),
+        };
+        if let Some(url) = link.filter(|u| view::is_link(u)) {
+            let label = match f.slot {
+                Slot::Security => "advisory",
+                Slot::Commits => "compare",
+                _ => "notes",
+            };
+            text = text.push(" · ").link(label, url);
+        }
+        if hidden {
+            text = text.push(" · hidden");
+        } else if !told.contains(&f.id) {
+            text = text.push(" · new");
+        }
+    }
+    for pending in &c.pending {
+        text = text.markup("  \n").push(format!(
+            "Waiting: {}, {}",
+            view::clip(&pending.target),
+            pending.reason
+        ));
+    }
+    text = text.markup("  \n").push(match &c.status {
+        Status::Current => "Up to date".to_owned(),
+        Status::Behind => match c.checked_at {
+            Some(at) => format!("Checked {}", times.at(at)),
+            None => "Checked".to_owned(),
+        },
+        Status::Unknown { reason } => format!("Cannot be checked: {reason}"),
+        Status::Unavailable { host, reason } => format!("{host} did not answer: {reason}"),
+        Status::NotChecked { reason } => format!("Not checked: {reason}"),
+    });
+    if c.status == Status::Current {
+        if let Some(at) = c.checked_at {
+            text = text.push(format!(", checked {}", times.at(at)));
+        }
+    }
+    if let Some(source) = c.source.as_ref().filter(|s| view::is_link(s)) {
+        text = text.push(" · ").link("source", source);
+    }
+    if let Some(stale) = &c.stale {
+        text = text
+            .markup("  \n")
+            .push(format!("Inventory stale: {stale}"));
+    }
+    if let Some(notes) = &c.notes {
+        text = text.markup("  \n").push(format!("Rule: {notes}"));
+    }
+    for decision in view::decisions_of(snapshot, &c.id) {
+        text = text.markup("  \n").push(decided(&decision.what, times));
+    }
+    Message::markdown(text).notice()
+}
+
+fn decided(what: &Decided, times: &Times) -> String {
+    match what {
+        Decided::Snooze { until } => format!("Snoozed until {}", times.at(*until)),
+        Decided::Ignore { version: Some(v) } => format!("Ignored: {v}"),
+        Decided::Ignore { version: None } => "Ignored completely".to_owned(),
+        Decided::Acknowledge { .. } => "Security finding seen (🔕)".to_owned(),
+    }
+}
+
+/// A name that means several components: they are listed.
+pub fn several(name: &str, found: &[&ComponentReport], why: Option<&str>) -> Message {
+    let mut text = Text::new().push(format!("{name:?} means {} components", found.len()));
+    if let Some(why) = why {
+        text = text.push(format!(": {why}"));
+    }
+    text = text.push(":");
+    for c in found.iter().take(30) {
+        text = text.markup("\n- ").push(format!(
+            "{} · {} {}",
+            c.id,
+            view::display_name(c),
+            view::clip(&c.installed)
+        ));
+        if !c.findings.is_empty() {
+            text = text.push(format!(" · {} open", c.findings.len()));
+        }
+    }
+    if found.len() > 30 {
+        text = text
+            .markup("\n")
+            .push(format!("and {} more", found.len() - 30));
+    }
+    Message::markdown(text).notice()
+}
+
+pub fn unknown_name(name: &str) -> Message {
+    Message::markdown(
+        Text::new()
+            .push(format!("Nothing is called {name:?}. "))
+            .markup("`!updates`")
+            .push(" lists what is open; a name is a key (stack/name), an image or a stack."),
+    )
+    .notice()
+}
+
+/// What `!updates status` says.
+pub struct StatusInput<'a> {
+    pub snapshot: &'a Snapshot,
+    pub next_round: Option<Timestamp>,
+    pub times: &'a Times,
+}
+
+pub fn status(input: &StatusInput<'_>) -> Message {
+    let StatusInput {
+        snapshot,
+        next_round,
+        times,
+    } = input;
+    let mut text = Text::new().markup("**Status**");
+    text = text.markup("  \n");
+    text = match snapshot.last_round {
+        Some(round) => {
+            let mut words = format!("Last round {}", times.at(round.started_at));
+            if round.interrupted {
+                words.push_str(" (stopped before the end)");
+            } else if round.partial {
+                words.push_str(" (some components)");
+            } else if round.finished_at.is_none() {
+                words.push_str(" (running)");
+            }
+            if let (Some(complete), true) =
+                (snapshot.last_complete, round.partial || round.interrupted)
+            {
+                words.push_str(&format!(
+                    ", last complete {}",
+                    times.at(complete.started_at)
+                ));
+            }
+            text.push(words)
+        }
+        None => text.push("No round yet"),
+    };
+    if let Some(next) = next_round {
+        text = text.push(format!(" · next about {}", times.at(*next)));
+    }
+    let mut counts = Vec::new();
+    // stacks that are not deployed have a line of their own below
+    for state in view::STATES.iter().filter(|s| **s != "absent") {
+        let n = snapshot
+            .components
+            .iter()
+            .filter(|c| view::state(c) == *state)
+            .count();
+        if n > 0 {
+            let label = match *state {
+                "not_checked" => "not checked",
+                other => other,
+            };
+            counts.push(format!("{n} {label}"));
+        }
+    }
+    text = text.markup("  \n").push(format!(
+        "{} components: {}",
+        snapshot.components.len(),
+        if counts.is_empty() {
+            "none".to_owned()
+        } else {
+            counts.join(", ")
+        }
+    ));
+    if !snapshot.sources.is_empty() {
+        text = text.markup("\n\n").bold("Sources");
+        for source in &snapshot.sources {
+            let mut words = source.host.clone();
+            match (source.failing_since, &source.reason) {
+                (Some(since), reason) => {
+                    words.push_str(&format!(" not answering since {}", times.at(since)));
+                    if let Some(reason) = reason {
+                        words.push_str(&format!(": {reason}"));
+                    }
+                }
+                (None, _) => words.push_str(" ok"),
+            }
+            if let Some(left) = source.remaining {
+                words.push_str(&format!(" · {left} requests left"));
+                if let Some(reset) = source.reset_at {
+                    words.push_str(&format!(" until {}", times.at(reset)));
+                }
+            }
+            text = text.markup("\n- ").push(words);
+        }
+    }
+    let unchecked: Vec<_> = snapshot
+        .components
+        .iter()
+        .filter(|c| view::is_unchecked(c))
+        .collect();
+    if !unchecked.is_empty() {
+        text = text
+            .markup("\n\n")
+            .bold("Could not be checked")
+            .push(format!(" ({})", unchecked.len()));
+        for c in unchecked {
+            let why = match &c.status {
+                Status::Unknown { reason } | Status::NotChecked { reason } => reason.clone(),
+                Status::Unavailable { host, reason } => format!("{host}: {reason}"),
+                _ => String::new(),
+            };
+            text = text.markup("\n- ").push(format!("{}: {why}", c.id));
+        }
+    }
+    let stale: Vec<_> = snapshot
+        .stacks
+        .iter()
+        .filter(|s| s.stale.is_some())
+        .collect();
+    if !stale.is_empty() {
+        text = text.markup("\n\n").bold("Inventory stale");
+        for stack in stale {
+            let (since, reason) = stack.stale.as_ref().expect("filtered");
+            text = text.markup("\n- ").push(format!(
+                "{} since {}: {reason}",
+                stack.stack,
+                times.at(*since)
+            ));
+        }
+    }
+    let absent: Vec<_> = snapshot
+        .stacks
+        .iter()
+        .filter_map(|s| s.absent_since.map(|since| (s, since)))
+        .collect();
+    if !absent.is_empty() {
+        text = text.markup("\n\n").push("Not deployed (kept 30 days): ");
+        let names: Vec<String> = absent
+            .iter()
+            .map(|(s, since)| format!("{} since {}", s.stack, times.day(*since)))
+            .collect();
+        text = text.push(names.join(", "));
+    }
+    let (mut snoozed, mut ignored, mut seen) = (0, 0, 0);
+    for d in &snapshot.decisions {
+        match d.what {
+            Decided::Snooze { .. } => snoozed += 1,
+            Decided::Ignore { .. } => ignored += 1,
+            Decided::Acknowledge { .. } => seen += 1,
+        }
+    }
+    if snoozed + ignored + seen > 0 {
+        text = text
+            .markup("\n\n")
+            .push(format!(
+                "{snoozed} snoozed, {ignored} ignored, {seen} seen · "
+            ))
+            .markup("`!updates ignored`");
+    }
+    Message::markdown(text).notice()
+}
+
+/// `!updates ignored`
+pub fn ignored(snapshot: &Snapshot, times: &Times) -> Message {
+    if snapshot.decisions.is_empty() {
+        return Message::markdown(Text::new().push("Nothing is snoozed or ignored.")).notice();
+    }
+    let mut text = Text::new().markup("**Snoozed and ignored**");
+    for d in &snapshot.decisions {
+        let mut words = format!(
+            "{} · {}",
+            d.component_id,
+            decided(&d.what, times).to_lowercase()
+        );
+        if let Decided::Acknowledge { finding } = d.what {
+            if let Some(f) = snapshot
+                .components
+                .iter()
+                .flat_map(|c| &c.findings)
+                .find(|f| f.id == finding)
+            {
+                words = format!("{} · {} seen (🔕)", d.component_id, f.target);
+            }
+        }
+        words.push_str(&format!(" · by {} on {}", d.made_by, times.day(d.made_at)));
+        text = text.markup("\n- ").push(words);
+    }
+    Message::markdown(text).notice()
+}
+
+// ── short answers ─────────────────────────────────────────────────────────────────────
+
+pub fn note(words: impl Into<String>) -> Message {
+    Message::markdown(Text::new().push(words)).notice()
+}
+
+pub fn help(commands: &str) -> Message {
+    // the table's own help, generated: the bot's text, no value from outside
+    Message::plain(commands).notice()
+}
+
+pub fn snoozed(names: &[&ComponentReport], until: Timestamp, times: &Times) -> Message {
+    note(format!(
+        "Snoozed until {}: {}. An urgent security fix still breaks through.",
+        times.at(until),
+        ids(names)
+    ))
+}
+
+pub fn ignoring(names: &[&ComponentReport], what: &[Option<String>]) -> Message {
+    let what: Vec<String> = what
+        .iter()
+        .map(|v| v.clone().unwrap_or_else(|| "everything".to_owned()))
+        .collect();
+    note(format!("Ignored for {}: {}.", ids(names), what.join(", ")))
+}
+
+pub fn resumed(names: &[&ComponentReport], lifted: usize) -> Message {
+    note(match lifted {
+        0 => format!("Nothing was snoozed or ignored for {}.", ids(names)),
+        n => format!("Reported again: {} ({n} lifted).", ids(names)),
+    })
+}
+
+fn ids(found: &[&ComponentReport]) -> String {
+    let ids: Vec<&str> = found.iter().map(|c| c.id.as_str()).collect();
+    ids.join(", ")
+}
+
+/// What a round asked from `!updates check` came to.
+pub fn checked(
+    took: i64,
+    checked: usize,
+    unchecked: usize,
+    new: usize,
+    ago: Option<i64>,
+) -> Message {
+    let mut words = match ago {
+        Some(minutes) => format!("A round finished {minutes} min ago: "),
+        None => format!("Round done in {took} s: "),
+    };
+    words.push_str(&format!("{checked} checked"));
+    if unchecked > 0 {
+        words.push_str(&format!(", {unchecked} could not be"));
+    }
+    words.push_str(&match new {
+        0 => ", nothing new.".to_owned(),
+        n => format!(", {n} not reported yet."),
+    });
+    note(words)
+}

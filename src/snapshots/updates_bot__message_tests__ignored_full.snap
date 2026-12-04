@@ -1,0 +1,15 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::ignored(&snapshot, &times()))"
+---
+msgtype: m.notice
+--- body
+**Snoozed and ignored**
+- monitoring/grafana · snoozed until 2026-12-11 00:00 · by @admin:example.org on 2026-12-04
+- auth/authentik · GHSA-xxxx-xxxx-xxxx seen (🔕) · by @admin:example.org on 2026-12-04
+--- html
+<p><strong>Snoozed and ignored</strong></p>
+<ul>
+<li>monitoring/grafana · snoozed until 2026-12-11 00:00 · by @admin:example.org on 2026-12-04</li>
+<li>auth/authentik · GHSA-xxxx-xxxx-xxxx seen (🔕) · by @admin:example.org on 2026-12-04</li>
+</ul>

@@ -1,0 +1,23 @@
+---
+source: src/bot_tests.rs
+expression: "rendered[1]"
+---
+msgtype: m.text
+--- body
+**Software updates** · 1 new, 2 open
+
+**With the next update run** (1)
+- app 1.0 → 1.2 · [notes](https://github.com/example/app/releases/tag/1.2) · new
+
+**Needs a decision** (1)
+- app 1.0 → 2.0 · major · [notes](https://github.com/example/app/releases/tag/2.0)
+--- html
+<p><strong>Software updates</strong> · 1 new, 2 open</p>
+<p><strong>With the next update run</strong> (1)</p>
+<ul>
+<li>app 1.0 → 1.2 · <a href="https://github.com/example/app/releases/tag/1.2">notes</a> · new</li>
+</ul>
+<p><strong>Needs a decision</strong> (1)</p>
+<ul>
+<li>app 1.0 → 2.0 · major · <a href="https://github.com/example/app/releases/tag/2.0">notes</a></li>
+</ul>

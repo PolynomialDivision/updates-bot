@@ -1,0 +1,9 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ADMIN, body).await"
+---
+msgtype: m.notice
+--- body
+Usage: !updates snooze <name> <duration>, e.g. 7d or 4w
+--- html
+<p>Usage: !updates snooze &lt;name&gt; &lt;duration&gt;, e.g. 7d or 4w</p>

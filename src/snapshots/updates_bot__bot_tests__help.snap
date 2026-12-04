@@ -1,0 +1,16 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ALICE, \"!updates help\").await"
+---
+msgtype: m.notice
+--- body
+updates-bot: reading is for everyone here, check, snooze, ignore and resume for admins
+!updates [name]: what is open, in full; with a name: one component
+!updates status: rounds, sources, what could not be checked
+!updates ignored: what is snoozed or ignored
+!updates check [name]: a round now (one at a time)
+!updates snooze <name> <duration>: not in reports until then (7d, 4w)
+!updates ignore <name> [version|all]: never report this version (default: what is open now), or the component at all
+!updates resume <name>: report it again
+--- html
+(none)
