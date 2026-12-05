@@ -4,6 +4,8 @@
 //! and the store.
 //!
 //! - [`inventory`]: the software directory (contract 1).
+//! - [`observed`]: devices and operating systems from Prometheus or the configuration
+//!   (contract 3).
 //! - [`config`]: the rules (contract 2) and the engine's settings.
 //! - [`versions`]: Renovate's docker and regex versioning, and the candidates of a component.
 //! - [`http`], [`registry`], [`sources`]: the network, each source behind one call.
@@ -17,6 +19,7 @@ pub mod config;
 pub mod http;
 pub mod inventory;
 pub mod lookup;
+pub mod observed;
 pub mod registry;
 pub mod sources;
 pub mod store;

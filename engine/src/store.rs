@@ -26,7 +26,7 @@ use crate::inventory::{Component, Deployed, DirError, Inventory, StackRead};
 use crate::versions::Change;
 
 /// Never edit a migration that has shipped: add the next.
-const MIGRATIONS: &[(i64, &str)] = &[(1, SCHEMA_V1), (2, SCHEMA_V2)];
+const MIGRATIONS: &[(i64, &str)] = &[(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3)];
 
 const SCHEMA_V1: &str = "
 CREATE TABLE stacks (
@@ -130,6 +130,12 @@ CREATE TABLE decisions (
 CREATE INDEX decisions_component ON decisions (component_id);
 ";
 
+/// Observed components (contract 3) are away one by one (a device missing from its query's
+/// answer), not by stack.
+const SCHEMA_V3: &str = "
+ALTER TABLE components ADD COLUMN absent_since INTEGER;
+";
+
 /// The table of applied migrations, as mxbot-common's SQLite module writes it.
 const SCHEMA_MIGRATIONS: &str = "CREATE TABLE IF NOT EXISTS schema_migrations (
              version     INTEGER PRIMARY KEY,
@@ -207,6 +213,7 @@ fn change_from(text: &str) -> Change {
         Change::Minor,
         Change::Major,
         Change::Commits,
+        Change::Flag,
     ]
     .into_iter()
     .find(|c| c.as_str() == text)
@@ -665,6 +672,97 @@ impl Store {
         })
     }
 
+    /// Bring the observed components (contract 3) in line with what each entry's query saw:
+    /// `seen` per configured entry, `Err` when it could not be asked (its components stay as
+    /// they were). A component missing from a successful answer, or of an entry no longer
+    /// configured, is away: not checked, not counted, and forgotten after [`ABSENT_KEPT`].
+    pub fn sync_observed(
+        &self,
+        seen: &[(String, Option<Vec<Component>>)],
+        now: Timestamp,
+    ) -> Result<Synced> {
+        self.with(|c| {
+            let tx = c.transaction()?;
+            let mut synced = Synced::default();
+            let of_entry = |tx: &Transaction<'_>, entry: &str| -> Result<Vec<String>> {
+                let mut stmt = tx.prepare(
+                    "SELECT id FROM components WHERE kind = 'observed' AND datasource = ?1
+                         AND removed_at IS NULL AND absent_since IS NULL",
+                )?;
+                let rows = stmt.query_map([entry], |r| r.get(0))?;
+                Ok(rows.collect::<rusqlite::Result<_>>()?)
+            };
+            for (entry, components) in seen {
+                let Some(components) = components else {
+                    continue;
+                };
+                let before = of_entry(&tx, entry)?;
+                let mut present = HashSet::new();
+                for component in components {
+                    present.insert(component.id.clone());
+                    upsert_component(&tx, component, now, &mut synced)?;
+                    tx.execute(
+                        "UPDATE components SET absent_since = NULL WHERE id = ?1",
+                        [&component.id],
+                    )?;
+                }
+                for id in before.into_iter().filter(|id| !present.contains(id)) {
+                    tx.execute(
+                        "UPDATE components SET absent_since = ?2 WHERE id = ?1",
+                        params![id, now],
+                    )?;
+                }
+            }
+            let configured: HashSet<&str> = seen.iter().map(|(e, _)| e.as_str()).collect();
+            let entries: Vec<String> = {
+                let mut stmt = tx.prepare(
+                    "SELECT DISTINCT datasource FROM components WHERE kind = 'observed'
+                         AND removed_at IS NULL AND absent_since IS NULL",
+                )?;
+                let rows = stmt.query_map([], |r| r.get::<_, Option<String>>(0))?;
+                rows.filter_map(|r| r.transpose())
+                    .collect::<rusqlite::Result<_>>()?
+            };
+            for entry in entries.iter().filter(|e| !configured.contains(e.as_str())) {
+                tx.execute(
+                    "UPDATE components SET absent_since = ?2 WHERE kind = 'observed'
+                         AND datasource = ?1 AND removed_at IS NULL AND absent_since IS NULL",
+                    params![entry, now],
+                )?;
+            }
+            let expired: Vec<String> = {
+                let mut stmt = tx.prepare(
+                    "SELECT id FROM components WHERE kind = 'observed' AND removed_at IS NULL
+                         AND absent_since <= ?1",
+                )?;
+                let rows = stmt.query_map([now - ABSENT_KEPT], |r| r.get(0))?;
+                rows.collect::<rusqlite::Result<_>>()?
+            };
+            for id in expired {
+                remove_component(&tx, &id, now)?;
+                tx.execute(
+                    "UPDATE components SET absent_since = NULL WHERE id = ?1",
+                    [&id],
+                )?;
+                synced.removed.push(id);
+            }
+            tx.commit()?;
+            Ok(synced)
+        })
+    }
+
+    /// Observed components that are away, and since when.
+    pub fn absent_components(&self) -> Result<Vec<(String, Timestamp)>> {
+        self.with(|c| {
+            let mut stmt = c.prepare(
+                "SELECT id, absent_since FROM components
+                 WHERE removed_at IS NULL AND absent_since IS NOT NULL ORDER BY id",
+            )?;
+            let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            Ok(rows.collect::<rusqlite::Result<_>>()?)
+        })
+    }
+
     /// Every stack known: deployed, stale or away.
     pub fn stacks(&self) -> Result<Vec<StackState>> {
         self.with(|c| {
@@ -693,7 +791,9 @@ impl Store {
                 "SELECT c.id, c.stack, c.kind, c.name, c.version, c.digest, c.runs, c.datasource,
                         c.first_seen, s.stale_since, s.stale_reason
                  FROM components c LEFT JOIN stacks s ON s.stack = c.stack
-                 WHERE c.removed_at IS NULL AND s.absent_since IS NULL ORDER BY c.id",
+                 WHERE c.removed_at IS NULL AND c.absent_since IS NULL
+                     AND s.absent_since IS NULL
+                 ORDER BY c.id",
             )?;
             let rows = stmt.query_map([], |r| {
                 let kind: String = r.get(2)?;
@@ -708,6 +808,11 @@ impl Store {
                     "source" => Deployed::Source {
                         repository: name,
                         commit: version,
+                    },
+                    "observed" => Deployed::Observed {
+                        entry: r.get::<_, Option<String>>(7)?.unwrap_or_default(),
+                        name,
+                        version,
                     },
                     _ => Deployed::Image {
                         name,
@@ -791,7 +896,8 @@ impl Store {
             "resolved_at IS NULL AND (?1 IS NOT NULL AND component_id = ?1
                  OR ?1 IS NULL AND component_id IN (
                      SELECT c.id FROM components c LEFT JOIN stacks s ON s.stack = c.stack
-                     WHERE c.removed_at IS NULL AND s.absent_since IS NULL))",
+                     WHERE c.removed_at IS NULL AND c.absent_since IS NULL
+                         AND s.absent_since IS NULL))",
             component,
         )
     }
@@ -1232,6 +1338,11 @@ fn upsert_component(
             Some(datasource.clone()),
         ),
         Deployed::Source { repository, commit } => ("source", repository, commit, None, true, None),
+        Deployed::Observed {
+            entry,
+            name,
+            version,
+        } => ("observed", name, version, None, true, Some(entry.clone())),
     };
     let before: Option<StoredPin> = tx
         .query_row(

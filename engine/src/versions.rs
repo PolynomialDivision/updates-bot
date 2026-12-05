@@ -399,6 +399,9 @@ pub enum Change {
     Major,
     /// Newer commits on a followed branch.
     Commits,
+    /// An update the device reports without its version (a Prometheus flag, contract 3): the
+    /// offer's target is empty.
+    Flag,
 }
 
 impl Change {
@@ -409,6 +412,7 @@ impl Change {
             Change::Minor => "minor",
             Change::Major => "major",
             Change::Commits => "commits",
+            Change::Flag => "flag",
         }
     }
 }

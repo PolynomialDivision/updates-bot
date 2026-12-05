@@ -21,6 +21,7 @@ use crate::config::{Effective, EngineConfig, GitHubRepo, Rules, Secret};
 use crate::http::{Counts, Http, Method};
 use crate::inventory::{self, Component, Deployed};
 use crate::lookup::LookupError;
+use crate::observed::{self, Entry, Latest, Prometheus};
 use crate::registry::{ImageName, Manifest, Platform, Registry};
 use crate::sources::{Datasource, Releases, Sources};
 pub use crate::store::Pending;
@@ -40,6 +41,11 @@ pub struct Engine {
     http: Http,
     store: Arc<Store>,
     advisories: Option<Arc<dyn Advisories>>,
+    /// Devices and operating systems (contract 3), by entry id.
+    observed: HashMap<String, Arc<Entry>>,
+    /// The entries in the configuration's order.
+    entries: Vec<Arc<Entry>>,
+    prometheus: Option<String>,
 }
 
 /// Where security findings come from: given a component and what its check offered, the
@@ -62,7 +68,14 @@ pub const DOCKER_HUB: &str = "registry-1.docker.io";
 impl Engine {
     /// `config` as read and `rules` as compiled by [`EngineConfig::from_toml`].
     pub fn new(config: &EngineConfig, rules: Rules, http: Http, store: Arc<Store>) -> Engine {
+        // checked by EngineConfig::compile; an entry it refused is left out here
+        let entries = observed::compile(config.prometheus.as_ref(), &config.observed)
+            .map(|(entries, _)| entries)
+            .unwrap_or_default();
         Engine {
+            observed: observed::by_id(&entries),
+            entries: entries.into_iter().map(Arc::new).collect(),
+            prometheus: config.prometheus.as_ref().map(|p| p.url.clone()),
             rules: Arc::new(rules),
             platform: Platform::parse(&config.check.platform).unwrap_or(Platform {
                 os: "linux".into(),
@@ -121,6 +134,27 @@ impl Engine {
         let inventory_error = read.as_ref().err().map(ToString::to_string);
         let synced = self.store.sync_inventory(read.as_ref(), started_at)?;
         self.resolve_installed(&synced.changed, started_at)?;
+
+        let prometheus = self
+            .prometheus
+            .as_deref()
+            .map(|url| Arc::new(Prometheus::new(self.http.clone(), url)));
+        // observed components: what each entry's query sees now
+        let mut seen = Vec::new();
+        let mut failed: HashMap<String, LookupError> = HashMap::new();
+        for entry in &self.entries {
+            match observed::observe(prometheus.as_deref(), entry).await {
+                Ok(components) => seen.push((entry.id.clone(), Some(components))),
+                Err(error) => {
+                    tracing::warn!(entry = %entry.id, "observed components not read: {error}");
+                    seen.push((entry.id.clone(), None));
+                    failed.insert(entry.id.clone(), error);
+                }
+            }
+        }
+        let synced = self.store.sync_observed(&seen, started_at)?;
+        self.resolve_installed(&synced.changed, started_at)?;
+
         let known: Vec<_> = self
             .store
             .components()?
@@ -129,6 +163,9 @@ impl Engine {
             .collect();
 
         let ctx = Arc::new(Ctx {
+            http: self.http.clone(),
+            observed: self.observed.clone(),
+            prometheus,
             registry: Registry::new(self.http.clone(), self.store.clone(), &self.logins),
             sources: Sources::new(
                 self.http.clone(),
@@ -140,14 +177,32 @@ impl Engine {
         });
 
         let mut outcomes: HashMap<String, Outcome> = HashMap::new();
-        let mut queue = known.iter().map(|k| k.component.clone());
+        // a query that failed: its components keep what they had, their check failed
+        for known in &known {
+            if let Deployed::Observed { entry, .. } = &known.component.what {
+                if let Some(error) = failed.get(entry) {
+                    let outcome = Outcome::Failed(error.clone());
+                    if let Some(record) = outcome.record() {
+                        self.store
+                            .record_check(&known.component.id, &record, clock.now())?;
+                    }
+                    outcomes.insert(known.component.id.clone(), outcome);
+                }
+            }
+        }
+        let mut queue = known
+            .iter()
+            .map(|k| k.component.clone())
+            .filter(|c| !outcomes.contains_key(&c.id))
+            .collect::<Vec<_>>()
+            .into_iter();
         let mut running = JoinSet::new();
         let mut tasks: HashMap<tokio::task::Id, String> = HashMap::new();
         let mut interrupted = false;
         loop {
             while running.len() < self.parallel && !cancel.is_cancelled() {
                 let Some(component) = queue.next() else { break };
-                let rule = self.rules.resolve(component.name());
+                let rule = self.rules.resolve(component.rule_name());
                 let ctx = ctx.clone();
                 let id = component.id.clone();
                 let handle = running.spawn(async move {
@@ -204,7 +259,7 @@ impl Engine {
         let mut components = Vec::new();
         for known in &known {
             let component = &known.component;
-            let rule = self.rules.resolve(component.name());
+            let rule = self.rules.resolve(component.rule_name());
             let outcome = outcomes.get(&component.id);
             components.push(ComponentReport::new(
                 known,
@@ -292,10 +347,11 @@ impl Engine {
             .iter()
             .map(|known| {
                 let id = &known.component.id;
-                let rule = self.rules.resolve(known.component.name());
+                let rule = self.rules.resolve(known.component.rule_name());
                 let check = checks.remove(id).unwrap_or_default();
                 let findings = open.remove(id).unwrap_or_default();
-                ComponentReport::stored(known, &rule, check, findings)
+                let no_source = self.no_source(&known.component);
+                ComponentReport::stored(known, &rule, check, findings, no_source)
             })
             .collect();
         let (last_round, last_complete) = self.store.last_rounds()?;
@@ -306,7 +362,16 @@ impl Engine {
             last_round,
             last_complete,
             decisions: self.store.decisions(now)?,
+            away: self.store.absent_components()?,
         })
+    }
+
+    /// Why an observed component is not checked on purpose (`latest = "none"`).
+    fn no_source(&self, component: &Component) -> Option<String> {
+        match &component.what {
+            Deployed::Observed { entry, .. } => self.observed.get(entry)?.no_source(),
+            _ => None,
+        }
     }
 
     /// Findings the new pins have reached end as `installed`.
@@ -324,7 +389,7 @@ impl Engine {
                 continue;
             };
             let component = &component.component;
-            let rule = self.rules.resolve(component.name());
+            let rule = self.rules.resolve(component.rule_name());
             for finding in self.store.open_findings(Some(id))? {
                 if reached(component, &rule, &finding) {
                     self.store.resolve(finding.id, "installed", now)?;
@@ -337,6 +402,11 @@ impl Engine {
 
 /// Whether the installed pin of `component` is at or past `finding`.
 fn reached(component: &Component, rule: &Effective, finding: &Finding) -> bool {
+    // a flag has no version to reach: any other installed version ends it (only components
+    // whose version changed are asked)
+    if finding.change == Change::Flag {
+        return true;
+    }
     match (&component.what, finding.slot) {
         (Deployed::Image { digest, .. }, Slot::Rebuild) => {
             digest.is_some() && digest.as_deref() == finding.digest.as_deref()
@@ -389,6 +459,8 @@ enum Outcome {
     },
     Failed(LookupError),
     NotChecked(String),
+    /// Not checked on purpose: no source for the newest version (contract 3, `none`).
+    NoSource(String),
 }
 
 impl Outcome {
@@ -406,12 +478,17 @@ impl Outcome {
                 reason: reason.clone(),
             }),
             Outcome::NotChecked(_) => None,
+            // a success without offers: what failed before (its query) is over
+            Outcome::NoSource(_) => Some(CheckRecord::Success(Vec::new())),
         }
     }
 }
 
 /// What a round's lookups share.
 struct Ctx {
+    http: Http,
+    observed: HashMap<String, Arc<Entry>>,
+    prometheus: Option<Arc<Prometheus>>,
     registry: Registry,
     sources: Sources,
     platform: Platform,
@@ -423,6 +500,15 @@ async fn check(ctx: &Ctx, component: &Component, rule: &Effective) -> Outcome {
         return Outcome::NotChecked("disabled by a rule".into());
     }
     let result = match (&component.what, &rule.follow) {
+        (Deployed::Observed { entry, version, .. }, _) => {
+            let Some(entry) = ctx.observed.get(entry) else {
+                return Outcome::NotChecked("its [[observed]] entry is gone".into());
+            };
+            if let Some(reason) = entry.no_source() {
+                return Outcome::NoSource(reason);
+            }
+            check_observed(ctx, entry, component, version, rule).await
+        }
         (Deployed::Image { .. }, Some(follow)) | (Deployed::Package { .. }, Some(follow)) => {
             match installed_commit(component) {
                 Some(commit) => {
@@ -674,6 +760,126 @@ async fn check_package(
     Ok((offers, Vec::new(), repository))
 }
 
+/// An observed component against its entry's source of the newest version.
+async fn check_observed(
+    ctx: &Ctx,
+    entry: &Entry,
+    component: &Component,
+    installed: &str,
+    rule: &Effective,
+) -> Checked {
+    match &entry.latest {
+        Latest::None => Ok((Vec::new(), Vec::new(), None)),
+        Latest::Flag(query) => {
+            let flagged =
+                observed::flag(ctx.prometheus.as_deref(), query, entry, component).await?;
+            let offers = flagged
+                .then(|| Offer {
+                    slot: Slot::Update,
+                    change: Change::Flag,
+                    target: String::new(),
+                    digest: None,
+                    detail: Detail::default(),
+                })
+                .into_iter()
+                .collect();
+            Ok((offers, Vec::new(), None))
+        }
+        Latest::GitHubTags(repo) => {
+            let releases = ctx
+                .sources
+                .releases(&Datasource::GitHubTags(repo.clone()))
+                .await?;
+            let scheme = &rule.policy.scheme;
+            let own = scheme.parse(installed);
+            // a hotfix counter (`_2`) is compared only when both sides have one: 26.7.10_1 is
+            // no update for 26.7.10 (contract 3)
+            let tags = releases
+                .releases
+                .iter()
+                .map(|r| r.version.as_str())
+                .filter(|tag| match (&own, scheme.parse(tag)) {
+                    (Some(own), Some(tag)) => {
+                        !(own.release.len() <= 3
+                            && tag.release.len() > 3
+                            && tag.release.get(..3) == own.release.get(..3))
+                    }
+                    _ => true,
+                });
+            let proposal = propose(&rule.policy, installed, tags, None)
+                .map_err(|e| LookupError::permanent(e.to_string()))?;
+            let mut offers = offers_of(&proposal);
+            decorate(&mut offers, &releases);
+            Ok((offers, Vec::new(), Some(repo.url())))
+        }
+        Latest::UnraidReleases => {
+            let release = observed::unraid_release(&ctx.http, installed).await?;
+            let scheme = &rule.policy.scheme;
+            let (Some(own), Some(newest)) =
+                (scheme.parse(installed), scheme.parse(&release.version))
+            else {
+                return Err(LookupError::permanent(format!(
+                    "the release endpoint names {:?} for {installed:?}: not comparable under {}",
+                    release.version,
+                    scheme.describe()
+                )));
+            };
+            let order = scheme.compare(&newest, &own);
+            if !release.newer {
+                // nothing newer on the stable branch: only when the versions agree
+                return if order.is_le() {
+                    Ok((Vec::new(), Vec::new(), None))
+                } else {
+                    Err(LookupError::permanent(format!(
+                        "the release endpoint names {} but calls it not newer than {installed}",
+                        release.version
+                    )))
+                };
+            }
+            if order.is_le() {
+                return Err(LookupError::permanent(format!(
+                    "the release endpoint calls {} newer than {installed}, but it is not",
+                    release.version
+                )));
+            }
+            let proposal = propose(&rule.policy, installed, [release.version.as_str()], None)
+                .map_err(|e| LookupError::permanent(e.to_string()))?;
+            let mut offers = offers_of(&proposal);
+            if offers.is_empty() {
+                return Err(LookupError::permanent(format!(
+                    "the release endpoint offers {}, which the rules (versioning, allowed \
+                     versions) do not",
+                    release.version
+                )));
+            }
+            for offer in &mut offers {
+                offer.detail.notes = release.notes.clone();
+            }
+            Ok((offers, Vec::new(), None))
+        }
+    }
+}
+
+/// A proposal's candidates as offers without a digest.
+fn offers_of(proposal: &crate::versions::Proposal) -> Vec<Offer> {
+    [
+        (Slot::Update, &proposal.update),
+        (Slot::NextSeries, &proposal.next_series),
+        (Slot::Upgrade, &proposal.upgrade),
+    ]
+    .into_iter()
+    .filter_map(|(slot, c)| {
+        c.as_ref().map(|c| Offer {
+            slot,
+            change: c.change,
+            target: c.tag.clone(),
+            digest: None,
+            detail: Detail::default(),
+        })
+    })
+    .collect()
+}
+
 async fn check_commit(ctx: &Ctx, repo: &GitHubRepo, branch: &str, installed: &str) -> Checked {
     let installed = installed.to_ascii_lowercase();
     let head = ctx.sources.branch_head(repo, branch).await?;
@@ -713,6 +919,7 @@ fn installed_commit(component: &Component) -> Option<String> {
         Deployed::Source { commit, .. } => return Some(commit.to_ascii_lowercase()),
         Deployed::Image { tag, .. } => tag.as_str(),
         Deployed::Package { version, .. } => version.as_str(),
+        Deployed::Observed { .. } => return None,
     };
     let hex = text.rsplit(['-', '_']).next()?;
     ((7..=40).contains(&hex.len()) && hex.bytes().all(|b| b.is_ascii_hexdigit()))
@@ -757,6 +964,10 @@ pub struct Snapshot {
     /// The last round over everything that was not cut short.
     pub last_complete: Option<RoundRow>,
     pub decisions: Vec<Decision>,
+    /// Observed components missing from their query's last answer, and since when: kept,
+    /// not checked, not counted.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub away: Vec<(String, Timestamp)>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -814,6 +1025,8 @@ pub enum Status {
     Unavailable { host: String, reason: String },
     /// Not checked: a rule turns it off, or the round ended first.
     NotChecked { reason: String },
+    /// Not checked on purpose: there is no source for the newest version, and why.
+    NoSource { reason: String },
 }
 
 impl ComponentReport {
@@ -823,6 +1036,7 @@ impl ComponentReport {
         rule: &Effective,
         check: CheckState,
         findings: Vec<Finding>,
+        no_source: Option<String>,
     ) -> Self {
         let outcome = if !rule.enabled {
             Some(Outcome::NotChecked("disabled by a rule".into()))
@@ -835,6 +1049,8 @@ impl ComponentReport {
                 },
                 _ => LookupError::Permanent(reason),
             }))
+        } else if let Some(reason) = no_source {
+            Some(Outcome::NoSource(reason))
         } else if check.last_success.is_some() {
             Some(Outcome::Checked {
                 offers: Vec::new(),
@@ -901,6 +1117,14 @@ impl ComponentReport {
                 Vec::new(),
                 Vec::new(),
                 rule.source_repository.clone(),
+            ),
+            Some(Outcome::NoSource(reason)) => (
+                Status::NoSource {
+                    reason: reason.clone(),
+                },
+                Vec::new(),
+                Vec::new(),
+                None,
             ),
             None => (
                 Status::NotChecked {

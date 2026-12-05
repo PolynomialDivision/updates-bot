@@ -1,0 +1,11 @@
+{
+  "version": "7.4.1",
+  "name": "Unraid 7.4.1",
+  "date": "2026-11-20",
+  "date0": "2026-11-09",
+  "isNewer": false,
+  "sha256": "3372cf69676d28c31e9e92e2d6f9ebfe51b8fdabfe23d965a059a090a516c3b7",
+  "changelog": "https://releases.unraid.net/dl/changelog/github/unraid/docs/main/docs/unraid-os/release-notes/7.4.1.md",
+  "changelogPretty": "https://docs.unraid.net/unraid-os/release-notes/7.4.1/",
+  "isEligible": true
+}

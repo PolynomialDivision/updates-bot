@@ -45,6 +45,11 @@ pub struct EngineConfig {
     /// Logins for registries that refuse anonymous reads, or to raise their limits.
     #[serde(default)]
     pub registries: Vec<RegistryLogin>,
+    /// The Prometheus proxy observed components are read from (contract 3).
+    pub prometheus: Option<crate::observed::PrometheusConfig>,
+    /// Devices and operating systems (contract 3).
+    #[serde(default)]
+    pub observed: Vec<crate::observed::ObservedConfig>,
 }
 
 /// `[check]`
@@ -507,6 +512,27 @@ fn check_template(value: &str, patterns: &[Pattern]) -> Result<(), String> {
     Ok(())
 }
 
+/// A rule error as the configuration has it: an observed entry by its id, a `[[rules]]`
+/// by its own number.
+fn renumber(error: &str, own: usize, observed: &[crate::observed::ObservedConfig]) -> String {
+    let Some(rest) = error.strip_prefix("rule ") else {
+        return error.to_owned();
+    };
+    let Some((number, tail)) = rest.split_once(' ') else {
+        return error.to_owned();
+    };
+    let Ok(number) = number.parse::<usize>() else {
+        return error.to_owned();
+    };
+    if number <= own {
+        let id = observed.get(number - 1).map_or("", |o| o.id.as_str());
+        let why = tail.split_once(": ").map_or(tail, |(_, why)| why);
+        format!("observed {number} (id {id:?}): {why}")
+    } else {
+        format!("rule {} {tail}", number - own)
+    }
+}
+
 /// Where and what, without the line itself: it may hold a token.
 fn toml_error(text: &str, error: &toml::de::Error) -> ConfigError {
     let line = error
@@ -545,8 +571,27 @@ impl EngineConfig {
                 config.check.parallel
             )));
         }
-        let rules = match Rules::compile(&config.rules) {
+        // an observed entry's settings are a rule on its components, before the [[rules]]
+        let mut all_rules =
+            match crate::observed::compile(config.prometheus.as_ref(), &config.observed) {
+                Ok((_, rules)) => rules,
+                Err(mut more) => {
+                    errors.append(&mut more);
+                    Vec::new()
+                }
+            };
+        let own = all_rules.len();
+        all_rules.extend(config.rules.iter().cloned());
+        let rules = match Rules::compile(&all_rules) {
             Ok(rules) => rules,
+            // the entries' rules are numbered after the [[rules]] they come before
+            Err(mut more) if own > 0 => {
+                for error in &mut more {
+                    error.0 = renumber(&error.0, own, &config.observed);
+                }
+                errors.append(&mut more);
+                Rules::default()
+            }
             Err(mut more) => {
                 errors.append(&mut more);
                 Rules::default()

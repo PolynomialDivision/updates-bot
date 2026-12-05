@@ -63,6 +63,11 @@ impl Harness {
         std::fs::remove_file(self.software().join(file)).unwrap();
     }
 
+    /// Another configuration from the next round on.
+    pub fn set_rules(&mut self, rules: &str) {
+        self.rules = rules.to_owned();
+    }
+
     /// Close the store and open it again, as a restart does.
     pub fn restart(&mut self) {
         self.store = Arc::new(Store::open(&self.dir.path().join("state.db")).unwrap());

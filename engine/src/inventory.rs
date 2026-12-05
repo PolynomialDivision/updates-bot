@@ -54,14 +54,32 @@ pub enum Deployed {
     },
     /// A source checkout built into an image.
     Source { repository: String, commit: String },
+    /// A device or operating system (contract 3, [`crate::observed`]): its entry's id, the
+    /// name people read, the version it reports.
+    Observed {
+        entry: String,
+        name: String,
+        version: String,
+    },
 }
 
 impl Component {
-    /// The name rules match: an image's or package's name, a source's repository.
+    /// An image's or package's name, a source's repository, a device's display name.
     pub fn name(&self) -> &str {
         match &self.what {
-            Deployed::Image { name, .. } | Deployed::Package { name, .. } => name,
+            Deployed::Image { name, .. }
+            | Deployed::Package { name, .. }
+            | Deployed::Observed { name, .. } => name,
             Deployed::Source { repository, .. } => repository,
+        }
+    }
+
+    /// The name rules match: [`Component::name`], and an observed component's id
+    /// (`host/<id>[/<device>]`, contract 3).
+    pub fn rule_name(&self) -> &str {
+        match &self.what {
+            Deployed::Observed { .. } => &self.id,
+            _ => self.name(),
         }
     }
 
@@ -71,6 +89,7 @@ impl Component {
             Deployed::Image { tag, .. } => tag,
             Deployed::Package { version, .. } => version,
             Deployed::Source { commit, .. } => commit,
+            Deployed::Observed { version, .. } => version,
         }
     }
 
@@ -79,6 +98,7 @@ impl Component {
             Deployed::Image { .. } => "image",
             Deployed::Package { .. } => "package",
             Deployed::Source { .. } => "source",
+            Deployed::Observed { .. } => "observed",
         }
     }
 }
@@ -125,6 +145,11 @@ pub fn read_dir(dir: &Path) -> Result<Inventory, DirError> {
         let path = entry.path();
         let name = entry.file_name().to_string_lossy().into_owned();
         if name.starts_with('.') || path.extension().is_none_or(|e| e != "json") {
+            continue;
+        }
+        // the observed components' ids start with host/ (contract 3)
+        if name == format!("{}.json", crate::observed::HOST) {
+            tracing::warn!("{name} is skipped: the stack name is kept for observed components");
             continue;
         }
         paths.push(path);
@@ -288,6 +313,8 @@ fn read_file(path: &Path, stack: &str) -> Result<Stack, String> {
                 version,
             } => !datasource.is_empty() && !name.is_empty() && !version.is_empty(),
             Deployed::Source { repository, .. } => !repository.is_empty(),
+            // never read from a file
+            Deployed::Observed { .. } => false,
         };
         if !what_ok {
             return Err(format!("component {id:?} has an empty field"));
