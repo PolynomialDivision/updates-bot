@@ -482,6 +482,41 @@ impl Ceiling {
                 .cmp_installed(&self.fixed)
                 .is_some_and(|o| o.is_ge())
     }
+
+    /// For the possible list only, never for a confirmed verdict (U4c): past every version a
+    /// text writes, words or not (`7.2.10 and below`, `<= v2.7.5 (current release)`, `all
+    /// versions`, `9.+`), and at or past the highest version its patched text names. The
+    /// patched text must name a version with dots: commits (`> main@4eb1003`) and no fix at
+    /// all say nothing. Wrongly leaving an advisory off that list costs a line on request;
+    /// the reviewer's real run had 39 of 41 possible lines that concerned nothing.
+    pub fn loose(range: &str, patched: Option<&str>) -> Option<Ceiling> {
+        let fixed = versions_among_words(patched.unwrap_or(""))?;
+        if !fixed.iter().any(|v| v.0.len() > 1) {
+            return None;
+        }
+        let highest = |list: Vec<AppVersion>| list.into_iter().max_by(|a, b| a.cmp_written(b));
+        Some(Ceiling {
+            range: highest(versions_among_words(range)?).unwrap_or_else(|| AppVersion(vec![0])),
+            fixed: highest(fixed)?,
+        })
+    }
+
+    /// Whether `version` is past everything the entry writes; `None` when that depends on a
+    /// number it lacks (a tag `9` against 9.1.2).
+    pub fn decides(&self, version: &AppVersion) -> Option<bool> {
+        let above = version.cmp_installed(&self.range).map(|o| o.is_gt());
+        // every version a short tag may be is at or past `12.4.0` when it is `12.4`
+        let from = if version.cmp_written(&self.fixed).is_ge() {
+            Some(true)
+        } else {
+            version.cmp_installed(&self.fixed).map(|o| o.is_ge())
+        };
+        match (above, from) {
+            (Some(false), _) | (_, Some(false)) => Some(false),
+            (Some(true), Some(true)) => Some(true),
+            _ => None,
+        }
+    }
 }
 
 impl fmt::Display for Ceiling {
@@ -564,6 +599,63 @@ fn versions_in(text: &str) -> Option<Vec<AppVersion>> {
         } else {
             return None;
         }
+    }
+    Some(versions)
+}
+
+/// The versions written in a text that may have words: numbers with dots wherever they
+/// stand (`v2.7.5`, `8.1.0-beta1`, `＜0.44.3`), plain numbers only on their own (`< 9`, not
+/// the `4` of a commit `4ffa26c9`, `#28706` or `rc.7`). A wildcard part (`9.x`, `9.+`,
+/// `9.*`) is above every number. Counting a number too many only keeps more on the list;
+/// None, for a version of more than four numbers, keeps the entry there too.
+fn versions_among_words(text: &str) -> Option<Vec<AppVersion>> {
+    let chars: Vec<char> = text.chars().collect();
+    let wordy = |c: Option<&char>| c.is_some_and(|c| c.is_alphanumeric() || "#@_.".contains(*c));
+    let mut versions = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if !chars[i].is_ascii_digit() {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        let mut parts: Vec<String> = vec![String::new()];
+        while i < chars.len() {
+            let c = chars[i];
+            let next = chars.get(i + 1);
+            if c.is_ascii_digit() {
+                parts.last_mut().expect("never empty").push(c);
+            } else if c == '.' && next.is_some_and(char::is_ascii_digit) {
+                parts.push(String::new());
+            } else if c == '.' && next.is_some_and(|n| "xX*+".contains(*n)) {
+                parts.push("x".into());
+                i += 2;
+                break;
+            } else {
+                break;
+            }
+            i += 1;
+        }
+        if parts.len() == 1 {
+            // a `v` that begins a word is a version's (`v9`), any other letter a word's
+            let before = match start.checked_sub(1).map(|p| chars[p]) {
+                Some('v' | 'V') if !wordy(start.checked_sub(2).and_then(|p| chars.get(p))) => None,
+                _ => start.checked_sub(1).and_then(|p| chars.get(p)),
+            };
+            let after = chars.get(i).is_some_and(|c| {
+                c.is_alphanumeric()
+                    || *c == '_'
+                    || (*c == '.' && chars.get(i + 1).is_some_and(|n| n.is_alphanumeric()))
+            });
+            if wordy(before) || after {
+                continue;
+            }
+        }
+        let parts = parts
+            .iter()
+            .map(|p| if p == "x" { Some(ANY) } else { p.parse().ok() })
+            .collect::<Option<Vec<u64>>>()?;
+        versions.push(AppVersion::new(parts)?);
     }
     Some(versions)
 }
@@ -1142,6 +1234,71 @@ mod tests {
         // a short version is not guessed
         assert!(!clears("1.7.0", "1.8.0", "1.8"));
         assert!(clears("1.7.0", "1.8.0", "2"));
+    }
+
+    /// The possible list's own exclusion (U4c): texts with words too.
+    #[test]
+    fn past_everything_a_text_with_words_writes() {
+        let off = |range: &str, patched: &str, version: &str| {
+            Ceiling::loose(range, Some(patched)).and_then(|c| c.decides(&v(version)))
+        };
+        // the real run's lines (2026-12-05)
+        for (range, patched, installed) in [
+            ("28.0.13, 29.0.10, 30.0.3", ">= 28.0.0, >= 29.0.0, >= 30.0.0", "35.0.3"),
+            (">= 28.0.0, >= 29.0.0, >= 30.0.0", "28.0.10, 29.0.7, 30.0.0", "35.0.3"),
+            (
+                "<= 2.7.5, and current main e2de8c7c536cac5a673a3aa60cc998815b62d247 after PR #28706",
+                "v3.0.0",
+                "3.4.2",
+            ),
+            ("<= v2.7.5 (current release)", "v3.0.0", "3.4.2"),
+            ("<=latest", "v3.0.0", "3.4.2"),
+            (
+                "7.2.10 and below, 8.0.5 and below, 8.1.3 and below",
+                "7.2.11 and above, 8.0.6 and above, 8.1.4 and above",
+                "9",
+            ),
+            ("<= 9.+,  <= 8.+", "9.1.8, 8.5.14", "13.3.2"),
+            (">= 2.49.0", "3.5.3 and 3.11.3", "3.16.0"),
+            ("< 3.5.3 ; >= 3.6.0 and <3.11.3", "3.5.3 and 3.11.3", "3.16.0"),
+            ("0.16.7 to 0.16.9", "0.17.0", "1.13.2"),
+            ("all versions", "1.1.0", "3.5.0"),
+            ("＜0.44.3", "0.45.0", "3.5.0"),
+            ("Grafana Enterprise 8.1.0-beta1 - 8.4.5", "8.4.6", "13.3.2"),
+        ] {
+            assert_eq!(off(range, patched, installed), Some(true), "{range:?}");
+        }
+        // at the highest fix, but not past every version written
+        assert_eq!(
+            off("<= 9.+,  <= 8.+", "9.1.8, 8.5.14", "9.1.8"),
+            Some(false)
+        );
+        assert_eq!(off("<= 2.7.5 (current)", "v3.0.0", "2.9.0"), Some(false));
+        assert_eq!(
+            off("7.2.10 and below", "7.2.11 and above", "7.2.10"),
+            Some(false)
+        );
+        // the fix with prerelease text still counts as its release
+        assert_eq!(off("<= 9.2.0-rc2", "9.2.0", "9.2.1"), Some(true));
+        // no fix, or none with dots (commits): no exclusion
+        assert_eq!(off("> main@4ffa26c9", "> main@4eb1003", "9.9.9"), None);
+        assert_eq!(off("<9.x, <8.x", "", "13.3.2"), None);
+        assert_eq!(off("= 1.8.0", "None", "1.13.2"), None);
+        assert_eq!(off("< 10", "10", "11.0.0"), None);
+        // a number standing alone counts, one inside a word does not
+        assert_eq!(off("before 13", "12.0.1", "12.5.0"), Some(false));
+        assert_eq!(off("up to 12.0.0 (#4021)", "12.0.1", "12.0.1"), Some(true));
+        assert_eq!(
+            off("since v9, fixed by 4ffa26c9", "10.0.0", "10.0.0"),
+            Some(true)
+        );
+        assert_eq!(off("2.0.0-rc.7 and older", "2.0.0", "2.0.1"), Some(true));
+        // a short tag: undecided where a missing number matters
+        assert_eq!(off("<= 9.1.1", "9.1.2", "9"), None);
+        assert_eq!(off("<= 8.1.1", "8.1.2", "9"), Some(true));
+        assert_eq!(off("<= 12.3.9", "12.4.0", "12.4"), Some(true));
+        // too many numbers: none
+        assert_eq!(off("<= 1.2.3.4.5", "1.2.3.4.6", "9"), None);
     }
 
     #[test]

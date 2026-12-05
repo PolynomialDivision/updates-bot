@@ -88,9 +88,11 @@ fn reading(range: &str, patched: Option<&str>) -> String {
         },
         Reading::Ambiguous(why) => why,
     };
-    match Ceiling::of(range, patched) {
-        Some(ceiling) => format!("AMBIGUOUS: {why}; not affected {ceiling}"),
-        None => format!("AMBIGUOUS: {why}"),
+    match (Ceiling::of(range, patched), Ceiling::loose(range, patched)) {
+        (Some(ceiling), _) => format!("AMBIGUOUS: {why}; not affected {ceiling}"),
+        // U4c: for the possible list only, never for a confirmed verdict
+        (None, Some(loose)) => format!("AMBIGUOUS: {why}; off the possible list {loose}"),
+        (None, None) => format!("AMBIGUOUS: {why}"),
     }
 }
 
@@ -162,7 +164,9 @@ fn every_range_text_as_the_parser_reads_it() {
          # (2026-12-05), how often and where it is written, and what the parser reads. A branch\n\
          # \"19.0.x < 19.0.13\" holds the series of its fixed version only (see ranges.rs); one\n\
          # fixed in X.Y.0 holds no released version. \"not affected above A and from F\": what\n\
-         # still rules a version out where an entry is not read (Ceiling).\n\n",
+         # still rules a version out where an entry is not read (Ceiling).\n\
+         # \"off the possible list above A and from F\" (U4c, Ceiling::loose): no ceiling, but\n\
+         # past every version the texts write, words and all; for the possible list only.\n\n",
     );
     out.push_str(&counts);
     let read_count = pairs
@@ -319,6 +323,28 @@ fn the_six_sources_on_chosen_versions() {
         "3.0.0",
         "GHSA-hq46-gw2v-q86p",
         "nothing",
+    );
+    // "<= v2.7.5 (current release)" → v3.0.0: words, but past everything written and at the
+    // fix it is off the possible list (U4c); before the fix it stays
+    let c = "GHSA-hv27-723h-qfjq";
+    case("immich", &list, &p, "3.4.2", c, "nothing");
+    case(
+        "immich",
+        &list,
+        &p,
+        "2.9.0",
+        c,
+        "possible: names the package \"immich-server\", not this component's: the range \
+         \"<= v2.7.5 (current release)\" is not read",
+    );
+    // commits instead of versions stay possible
+    case(
+        "immich",
+        &list,
+        &p,
+        "3.4.2",
+        "GHSA-8244-8vpr-vp9c",
+        "possible",
     );
     let b = "GHSA-g82p-27g4-864h"; // immich >= 3.0.0, <= 3.0.3, no fixed version
     case(

@@ -369,17 +369,20 @@ fn judge(entries: &[&Vulnerability], installed: &AppVersion) -> Judged {
 
 /// An entry that is not read still rules a version out when the version is past every
 /// version it writes ([`Ceiling`]), or when its range read without the fixed versions does
-/// (`<= v3.1.0` with patched "None").
+/// (`<= v3.1.0` with patched "None"), or (U4c) when it is past every version the texts write,
+/// words and all ([`Ceiling::loose`]). Ruled out here, an entry can only make the advisory
+/// nothing or keep it possible: never confirmed (see [`judge`]).
 fn past(range: &str, patched: Option<&str>, installed: &AppVersion) -> bool {
     if Ceiling::of(range, patched).is_some_and(|c| c.clears(installed)) {
         return true;
     }
-    match ranges::read(range, None) {
+    let read = match ranges::read(range, None) {
         Reading::Read(branches) => {
             Ranges::of(&[branches]).is_ok_and(|r| r.verdict(installed) == Verdict::NotAffected)
         }
         Reading::Ambiguous(_) => false,
-    }
+    };
+    read || Ceiling::loose(range, patched).is_some_and(|c| c.decides(installed) == Some(true))
 }
 
 /// The first offered target whose version is at or past `fixed`: what can be installed to
