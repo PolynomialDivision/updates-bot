@@ -33,8 +33,13 @@ docker run --rm -v "$PWD/config.toml:/app/config/config.toml:ro" \
   <your-namespace>/updates-bot:<tag> updates-bot --check-config /app/config/config.toml
 ```
 
-It prints the number of rules, the platform, the interval and the report time, or what is
-wrong (unknown keys included).
+It prints the number of rules and observed entries, the platform, the interval and the
+report time, or what is wrong (unknown keys included).
+
+With `[[observed]]` entries that have a `query`, the bot must reach the Prometheus proxy
+of `[prometheus] url` (the proxy answers `GET /named/<name>` only for the names in its own
+configuration). An entry with `latest = "unraid-releases"` asks `releases.unraid.net`
+once a round.
 
 A GitHub token without any scope (`[check] github_token`) raises the limit for release
 notes and followed branches from 60 to 5,000 requests an hour. Without one a round over a

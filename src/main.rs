@@ -192,9 +192,11 @@ fn check_config(path: &std::path::Path) -> Result<()> {
     config.bot()?;
     let s = &config.updates;
     println!(
-        "{}: {} rule(s), platform {}, a round every {} min, the report {:?} {}, valid",
+        "{}: {} rule(s), {} observed, platform {}, a round every {} min, the report {:?} {}, \
+         valid",
         path.display(),
         engine.rules.len(),
+        engine.observed.len(),
         engine.check.platform,
         s.interval.as_secs() / 60,
         s.report_day,

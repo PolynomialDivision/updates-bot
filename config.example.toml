@@ -70,3 +70,52 @@ lookup_name = "ghcr.io/linuxserver/{path}"
 match = ["example/**"]
 follow = "commit"
 repository = "https://github.com/example/{path}"
+
+# Devices and operating systems (contract 3): in no software directory, updated by hand, shown
+# under "By hand". The installed version comes from a named query at the Prometheus proxy (only
+# GET <url>/named/<name> is asked, the answer as Prometheus' /api/v1/query), or is written here
+# (`installed`). Without [prometheus] and [[observed]] the bot reads only the directory.
+[prometheus]
+url = "http://prometheus-alerts:9090"
+
+[[observed]]
+id = "unraid"                     # the component is host/unraid
+name = "Unraid"
+query = "unraid_version"          # exactly one series expected
+version_label = "version"         # the label with the version (default: version)
+latest = "unraid-releases"        # Unraid's release endpoint; anything unexpected is "unknown"
+
+[[observed]]
+id = "opnsense"
+name = "OPNsense"
+query = "opnsense_version"
+latest = "github-tags:opnsense/core"
+# 26.7.10 and its hotfixes 26.7.10_2: a hotfix counter is compared only when both sides
+# have one (a `build` group); a series is major.minor (26.7, then 27.1 is an upgrade)
+versioning = 'regex:^(?<major>\d+)\.(?<minor>\d+)(?:\.(?<patch>\d+))?(?:_(?<build>\d+))?$'
+series = "minor"
+
+[[observed]]
+id = "unifi"                      # with `each`: one component per value, host/unifi/<value>
+name = "UniFi {model}"            # {label} from the series; same name and version = one line
+query = "unifi_devices"
+each = "name"
+latest = "flag:unifi_upgradable"  # a named query, the same `each` label; 1 = an update is there
+
+[[observed]]
+id = "switches"
+name = "{model}"
+query = "web_switches"
+each = "switch"
+version_label = "firmware"
+latest = "none"                   # not checked, for the reason in notes
+notes = "The vendor publishes no machine-readable firmware list."
+
+[[observed]]                      # what no query knows: the installed version written here
+id = "appliance"
+name = "Example appliance"
+installed = "1.2.3"               # change it here after updating the appliance
+latest = "github-tags:example/appliance"
+
+# `versioning`, `allowed_versions`, `series`, `stepwise` and `notes` work as in [[rules]];
+# [[rules]] match an observed component by its id too (match = ["host/unifi/**"]).

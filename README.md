@@ -1,9 +1,11 @@
 # updates-bot
 
 Tells a Matrix room which of the server's software has updates: what the next update run
-will bring, what needs a decision, which security fixes are ready. It reads the software
-directory the deploy writes (one `<stack>.json` per stack: images, pins, digests), asks the
-registries and release pages, and keeps what it found in a SQLite database.
+will bring, what needs a decision, which security fixes are ready, and which devices and
+operating systems need an update by hand. It reads the software directory the deploy writes
+(one `<stack>.json` per stack: images, pins, digests) and, for devices, named queries at a
+Prometheus proxy; it asks the registries and release pages, and keeps what it found in a
+SQLite database.
 
 The work is split in two crates:
 
@@ -43,6 +45,10 @@ A report has at most about 25 lines; the rest is `and n more: !updates`.
 **Needs a decision** (2)
 - nextcloud 35.0.3-fpm → 36.0.1-fpm · major · [notes](…)
 
+**By hand** (2)
+- Unraid 7.3.0 → 7.4.1 · [notes](…)
+- UniFi U6 Lite 6.7.57.15670 ×6 · firmware update available
+
 Behind their branch: calendar-bot 3 commits
 
 1 could not be checked · `!updates status`
@@ -54,6 +60,26 @@ restored alone without hiding something new or telling something old as new (a l
 `bot.sqlite` gives a first inventory again). A finding that ended (installed, gone) and
 comes back is new again. Snoozed and ignored findings are left out and counted in the
 footer; what could not be checked is only counted there.
+
+## Devices and operating systems
+
+`[[observed]]` entries (contract 3, see `config.example.toml`) add components the software
+directory does not know: `host/<id>`, or one per device (`host/<id>/<device>`) with `each`.
+The installed version comes from a named query at the Prometheus proxy (`[prometheus]`,
+only `GET <url>/named/<name>`), or is written into the entry (`installed = "1.2.3"`) for
+what no query knows. What is newest comes from:
+
+| `latest` | What it means |
+|----------|---------------|
+| `unraid-releases` | Unraid's release endpoint (not documented): only a clear answer is "current" or an update, anything else is "unknown" |
+| `github-tags:<owner>/<repo>` | the repository's tags under the entry's `versioning`; a hotfix counter (`26.7.10_2`, the regex group `build`) counts only when the installed version has one too |
+| `flag:<query>` | a named query with 1 (an update is there, its version unknown) or 0 per device |
+| `none` | not checked, for the reason in `notes` (listed in `!updates status`, not counted as a failure) |
+
+A query that fails changes nothing (the devices keep their findings and show as
+unavailable); a device missing from a successful answer is away, kept 30 days. A flag ends
+when the device reports another version. Devices of the same name and version share a line.
+A stack file `host.json` is skipped: the name belongs to these components.
 
 ## Commands
 
@@ -67,8 +93,10 @@ footer; what could not be checked is only counted there.
 | `!updates ignore <name> [version\|all]` | admins | never report this version, or the component |
 | `!updates resume <name>` | admins | report it again (lifts snooze, ignore and 🔕) |
 
-A name is a component key (`stack/service`), an image, its last segment, a group or a
-stack; a change must name exactly one release. An urgent finding breaks through a snooze
+A name is a component key (`stack/service`), an image, its last segment, a group, a
+stack or a device's name (blanks allowed: `!updates snooze UniFi U6 Lite 4w`); a change
+must name exactly one release. Ignoring a device's flag (it has no version) covers the
+flag until `resume`. An urgent finding breaks through a snooze
 or a version ignore. An admin's 🔕 on an urgent message means "seen, no more reminders"
 (read again after the bot was away); `resume` takes it back, and a 🔕 given before the
 resume does not count again. Decisions are kept in the engine database and show in
