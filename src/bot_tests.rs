@@ -264,10 +264,7 @@ async fn a_new_engine_database_keeps_what_was_told_and_what_is_new_apart() {
     assert_eq!(bench.messages().await.len(), 1);
 
     bench.lose_engine_db().await;
-    bench.stack(
-        "api",
-        json!([pin("api/tool", "org/tool", "1.0", &digests)]),
-    );
+    bench.stack("api", json!([pin("api/tool", "org/tool", "1.0", &digests)]));
     bench.at(T0 + DAY);
     bench.round().await;
     bench.at(T0 + 3 * DAY + 9 * HOUR);
@@ -277,7 +274,16 @@ async fn a_new_engine_database_keeps_what_was_told_and_what_is_new_apart() {
     let report = &rendered[1];
     assert!(report.contains("tool 1.0 → 1.1 · [notes]"), "{report}");
     assert!(report.contains("1.1) · new\n"), "{report}");
-    assert_eq!(report.split("--- html").next().unwrap().matches("· new").count(), 1, "{report}");
+    assert_eq!(
+        report
+            .split("--- html")
+            .next()
+            .unwrap()
+            .matches("· new")
+            .count(),
+        1,
+        "{report}"
+    );
     insta::assert_snapshot!("weekly_after_a_new_engine_database", report);
 }
 
@@ -521,7 +527,10 @@ async fn resume_lifts_a_mute_and_a_later_mute_counts_again() {
     assert!(now.contains("**Security** (1)"), "{now}");
     bench.restart().await;
     let ignored = bench.command(ALICE, "!updates ignored").await;
-    assert!(ignored.contains("Nothing is snoozed or ignored."), "{ignored}");
+    assert!(
+        ignored.contains("Nothing is snoozed or ignored."),
+        "{ignored}"
+    );
     // no second urgent message: it was told
     bench.urgent_turn().await;
     assert_eq!(bench.messages().await.len(), 2);

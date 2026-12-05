@@ -87,10 +87,7 @@ pub struct Told {
 impl Told {
     /// `at` as [`Sent::told`] or [`Sent::urgent_told`] has it, `ended` as
     /// [`updates_engine::store::Store::ended`].
-    pub fn new(
-        at: HashMap<Key, Timestamp>,
-        ended: Vec<(String, Slot, String, Timestamp)>,
-    ) -> Told {
+    pub fn new(at: HashMap<Key, Timestamp>, ended: Vec<(String, Slot, String, Timestamp)>) -> Told {
         Told {
             at,
             ended: ended
@@ -100,7 +97,8 @@ impl Told {
         }
     }
 
-    /// Findings shown at `at` (tests, `--once`).
+    /// Findings shown at `at`.
+    #[cfg(test)]
     pub fn shown(findings: impl IntoIterator<Item = Key>, at: Timestamp) -> Told {
         Told {
             at: findings.into_iter().map(|k| (k, at)).collect(),

@@ -42,9 +42,13 @@ pub const COMMANDS: Commands = Commands::family(
         )
         .usage("<name> [version|all]")
         .admin(),
-        Spec::new("resume", "", "report it again (lifts snooze, ignore and 🔕)")
-            .usage("<name>")
-            .admin(),
+        Spec::new(
+            "resume",
+            "",
+            "report it again (lifts snooze, ignore and 🔕)",
+        )
+        .usage("<name>")
+        .admin(),
         Spec::new("help", "", "this help").aliases(&["?"]).hidden(),
     ],
 );

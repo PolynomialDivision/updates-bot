@@ -165,7 +165,10 @@ impl Core {
 
     /// What the reports and urgent messages showed, against what ended since.
     pub async fn told(&self) -> Result<Told> {
-        Ok(Told::new(self.sent.told().await?, self.engine.store().ended()?))
+        Ok(Told::new(
+            self.sent.told().await?,
+            self.engine.store().ended()?,
+        ))
     }
 
     /// What the urgent messages (and the first inventory) showed as urgent.
@@ -452,9 +455,10 @@ impl Core {
                     continue;
                 };
                 let after = resumed.get(&component.id).copied();
-                let Some(tap) = mutes.iter().find(|t| {
-                    after.is_none_or(|after| i64::from(t.at.as_secs()) > after)
-                }) else {
+                let Some(tap) = mutes
+                    .iter()
+                    .find(|t| after.is_none_or(|after| i64::from(t.at.as_secs()) > after))
+                else {
                     continue;
                 };
                 let decision = NewDecision {

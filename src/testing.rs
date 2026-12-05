@@ -143,7 +143,10 @@ impl Advisories for FakeAdvisories {
 /// Others' reactions on the bot's messages, as `/relations` answers them: (target, sender,
 /// key, when).
 #[derive(Clone, Default)]
-pub struct Taps(Arc<Mutex<Vec<(String, String, String, Timestamp)>>>);
+pub struct Taps(Arc<Mutex<Vec<Tap>>>);
+
+/// target, sender, key, when
+type Tap = (String, String, String, Timestamp);
 
 impl Taps {
     /// A reaction given at [`T0`].
@@ -234,7 +237,16 @@ impl Bench {
             dir.path().join("bot.sqlite"),
         );
         let core = Arc::new(RwLock::new(Arc::new(
-            make_core(&dir, &bot, rules, &clock, &recorded, &advisories, &databases).await,
+            make_core(
+                &dir,
+                &bot,
+                rules,
+                &clock,
+                &recorded,
+                &advisories,
+                &databases,
+            )
+            .await,
         )));
         let inbound = {
             let (core, stop) = (core.clone(), stop.clone());
