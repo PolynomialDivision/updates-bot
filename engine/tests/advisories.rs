@@ -493,6 +493,113 @@ fn the_six_sources_on_chosen_versions() {
     assert!(out.len() > 40);
 }
 
+// ── every advisory on versions around what it writes ───────────────────────────────────
+
+/// Versions to try an advisory on: every version its entries write, the numbers around each
+/// (one up, one down, the next series, the next major) and its shorter forms (`9`, `9.1`).
+fn around(advisory: &RepoAdvisory) -> Vec<AppVersion> {
+    let written = regex::Regex::new(r"\d+(?:\.\d+){0,3}").unwrap();
+    let mut out: Vec<Vec<u64>> = vec![vec![0, 1, 0], vec![100_000, 0, 0]];
+    for entry in &advisory.vulnerabilities {
+        let texts = [&entry.vulnerable_version_range, &entry.patched_versions];
+        for text in texts.into_iter().flatten() {
+            for m in written.find_iter(text) {
+                let Ok(parts) = m
+                    .as_str()
+                    .split('.')
+                    .map(str::parse::<u64>)
+                    .collect::<Result<Vec<u64>, _>>()
+                else {
+                    continue;
+                };
+                if parts.len() < 2 || parts[0] > 100_000 {
+                    continue;
+                }
+                let last = parts.len() - 1;
+                out.push(parts.clone());
+                let mut up = parts.clone();
+                up[last] += 1;
+                out.push(up);
+                if parts[last] > 0 {
+                    let mut down = parts.clone();
+                    down[last] -= 1;
+                    out.push(down);
+                }
+                out.push(vec![parts[0], parts[1] + 1, 0]);
+                out.push(vec![parts[0] + 1, 0, 0]);
+                out.push(parts[..1].to_vec());
+                out.push(parts[..2].to_vec());
+            }
+        }
+    }
+    let mut versions: Vec<AppVersion> = out.into_iter().filter_map(AppVersion::new).collect();
+    versions.sort_by(|a, b| a.parts().cmp(b.parts()));
+    versions.dedup();
+    versions
+}
+
+/// What an advisory alone says about a version: `C<fixed>`, `P` or `-` (nothing).
+fn outcome(advisory: &RepoAdvisory, packages: &Packages, version: &AppVersion) -> String {
+    match assess(std::slice::from_ref(advisory), packages, version)
+        .first()
+        .map(|a| &a.found)
+    {
+        Some(Found::Confirmed { fixed }) => format!("C{fixed}"),
+        Some(Found::Possible { .. }) => "P".into(),
+        None => "-".into(),
+    }
+}
+
+/// Every advisory of the six sources on the versions [`around`] it: what it says. The
+/// confirmed ones are also kept in `confirmed.txt`, written before U4c and never rewritten:
+/// what only changes "possible" and "nothing" (U4c) must not add or lose a confirmed verdict.
+#[test]
+fn every_advisory_on_the_versions_around_it() {
+    let mut all = String::from(
+        "# Every advisory of the six sources on the versions around what it writes: C<fixed>\n\
+         # confirmed, P possible, - nothing. Advisories that never mean the component are left out.\n\n",
+    );
+    let mut confirmed = String::from(
+        "# The confirmed verdicts of verdicts.txt as before U4c: written once, never rewritten.\n\n",
+    );
+    for (file, full, _) in SOURCES {
+        let (advisories, packages) = source(file.split("__").nth(1).unwrap());
+        for advisory in &advisories {
+            let said: Vec<(AppVersion, String)> = around(advisory)
+                .into_iter()
+                .map(|v| {
+                    let o = outcome(advisory, &packages, &v);
+                    (v, o)
+                })
+                .collect();
+            if said.iter().all(|(_, o)| o == "-") {
+                continue;
+            }
+            let line = |only_confirmed: bool| {
+                said.iter()
+                    .filter(|(_, o)| !only_confirmed || o.starts_with('C'))
+                    .map(|(v, o)| format!("{v} {o}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            all.push_str(&format!("{} ({full}): {}\n", advisory.ghsa_id, line(false)));
+            if said.iter().any(|(_, o)| o.starts_with('C')) {
+                confirmed.push_str(&format!("{} ({full}): {}\n", advisory.ghsa_id, line(true)));
+            }
+        }
+    }
+    let frozen = fixtures().join("confirmed.txt");
+    if !frozen.exists() && std::env::var_os("UPDATE_SNAPSHOTS").is_some() {
+        fs::write(&frozen, &confirmed).unwrap();
+    }
+    assert_eq!(
+        fs::read_to_string(&frozen).unwrap_or_default(),
+        confirmed,
+        "a confirmed verdict appeared or went away"
+    );
+    compare("verdicts.txt", &all);
+}
+
 // ── the parser against a reference ──────────────────────────────────────────────────────
 
 fn op_text(op: u8) -> &'static str {
