@@ -880,11 +880,15 @@ async fn check_observed(
         Latest::Flag(query) => {
             let flagged =
                 observed::flag(ctx.prometheus.as_deref(), query, entry, component).await?;
+            // the target is the version the device was flagged at: an ignored flag
+            // (`!updates ignore`, which ignores the open targets) then holds only until the
+            // device reports another version (U4a review, 2026-12-05: it held for every later
+            // firmware before)
             let offers = flagged
                 .then(|| Offer {
                     slot: Slot::Update,
                     change: Change::Flag,
-                    target: String::new(),
+                    target: installed.to_owned(),
                     digest: None,
                     detail: Detail::default(),
                 })

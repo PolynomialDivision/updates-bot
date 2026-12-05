@@ -352,17 +352,23 @@ pub fn component(
         text = text.markup("  \n").push(format!("Rule: {notes}"));
     }
     for decision in view::decisions_of(snapshot, &c.id) {
-        text = text.markup("  \n").push(decided(&decision.what, times));
+        text = text
+            .markup("  \n")
+            .push(decided(&decision.what, times, Some(c)));
     }
     Message::markdown(text).notice()
 }
 
-fn decided(what: &Decided, times: &Times) -> String {
+/// A decision for people. `c`: its component, when it is known.
+fn decided(what: &Decided, times: &Times, c: Option<&ComponentReport>) -> String {
     match what {
         Decided::Snooze { until } => format!("Snoozed until {}", times.at(*until)),
-        // a device's flag has no version: its ignore covers the flag
-        Decided::Ignore { version: Some(v) } if v.is_empty() => {
-            "Ignored: the firmware update".to_owned()
+        // a device's flag names no version: it is ignored at the version the device reports
+        // (the flag's target), and holds until the device reports another
+        Decided::Ignore { version: Some(v) }
+            if c.is_some_and(|c| c.kind == "observed" && c.installed == *v) =>
+        {
+            format!("Ignored: the firmware update offered at {v}")
         }
         Decided::Ignore { version: Some(v) } => format!("Ignored: {v}"),
         Decided::Ignore { version: None } => "Ignored completely".to_owned(),
@@ -607,7 +613,12 @@ pub fn ignored(snapshot: &Snapshot, times: &Times) -> Message {
         let mut words = format!(
             "{} · {}",
             d.component_id,
-            decided(&d.what, times).to_lowercase()
+            decided(
+                &d.what,
+                times,
+                snapshot.components.iter().find(|c| c.id == d.component_id)
+            )
+            .to_lowercase()
         );
         if let Decided::Acknowledge { finding } = d.what {
             if let Some(f) = snapshot

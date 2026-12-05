@@ -9,6 +9,7 @@ use updates_engine::{
     check::Status,
     config::EngineConfig,
     http::{Method, Route},
+    store::{Decided, NewDecision},
     versions::Change,
 };
 
@@ -447,7 +448,8 @@ async fn devices_of_one_kind_and_version_flagged_without_a_target() {
     );
     assert_eq!(ap1.offers.len(), 1);
     assert_eq!(ap1.offers[0].change, Change::Flag);
-    assert_eq!(ap1.offers[0].target, "");
+    // no version to move to: the target is the version it was flagged at
+    assert_eq!(ap1.offers[0].target, "6.7.57.15670");
     assert_eq!(
         component(&report, "host/unifi/ap-7").status,
         Status::Current
@@ -503,13 +505,36 @@ async fn a_flag_ends_when_the_device_reports_another_version() {
     h.round(&one("6.7.57.15670", "1")).await;
     let first = h.store.open_findings(None).unwrap();
     assert_eq!(first.len(), 1);
-    // updated, and the next firmware is there already: a new finding, not the old one
+    // ignored as `!updates ignore` does: the open target, the version it was flagged at
+    assert_eq!(first[0].target, "6.7.57.15670");
+    h.store
+        .decide(&NewDecision {
+            component_id: "host/unifi/ap-1".into(),
+            what: Decided::Ignore {
+                version: Some(first[0].target.clone()),
+            },
+            made_by: "@admin:example.org".into(),
+            made_at: T0,
+        })
+        .unwrap();
+    let hidden = |h: &Harness| {
+        let decisions = h.store.decisions(T0 + 2 * DAY).unwrap();
+        h.store
+            .open_findings(None)
+            .unwrap()
+            .iter()
+            .any(|f| decisions.iter().any(|d| d.hides(f, T0 + 2 * DAY)))
+    };
+    assert!(hidden(&h));
+    // updated, and the next firmware is there already: a new finding, not the old one, and
+    // the ignore of the old one does not cover it
     h.clock.advance(DAY);
     h.round(&one("6.8.1.16000", "1")).await;
     let history = h.store.history("host/unifi/ap-1").unwrap();
     assert_eq!(history.len(), 2, "{history:?}");
     assert_eq!(history[0].resolution.as_deref(), Some("installed"));
     assert!(history[1].resolved_at.is_none());
+    assert!(!hidden(&h));
 }
 
 #[tokio::test(start_paused = true)]

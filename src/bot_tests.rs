@@ -814,11 +814,11 @@ async fn a_device_name_with_blanks_works_in_every_command() {
     let now = bench.command(ALICE, "!updates").await;
     assert!(now.contains("UniFi U6 Lite 6.7.57.15670 ×6"), "{now}");
 
-    // the flag has no version: ignoring it covers the flag
+    // the flag has no version: ignoring it covers the flag at the version the device reports
     bench.command(ADMIN, "!updates ignore UniFi U6 Lite").await;
     let ignored = bench.command(ALICE, "!updates ignored").await;
     assert!(
-        ignored.contains("host/unifi/ap-1 · ignored: the firmware update"),
+        ignored.contains("host/unifi/ap-1 · ignored: the firmware update offered at 6.7.57.15670"),
         "{ignored}"
     );
     // a name with blanks and a version after it
