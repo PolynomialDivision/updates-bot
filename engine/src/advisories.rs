@@ -541,6 +541,9 @@ impl GitHubAdvisories {
             Some(AdvisorySource::Repository(repo)) => Some(repo.clone()),
             // a device's firmware is not its exporter's repository: only when a rule says so
             None if matches!(query.component.what, Deployed::Observed { .. }) => None,
+            // an own build that follows a branch runs a commit, no release to compare (the
+            // first real run, 2026-12-05: nine of 26 lists read were the house's own bots)
+            None if query.rule.follow.is_some() => None,
             None => query
                 .rule
                 .source_repository
@@ -629,6 +632,67 @@ pub fn advised(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::inventory::Component;
+
+    #[test]
+    fn where_a_component_s_advisories_are_read() {
+        let (_, rules) = crate::config::EngineConfig::from_toml(
+            r#"
+[[rules]]
+match = ["example/bot"]
+follow = "commit"
+repository = "https://github.com/example/bot"
+
+[[rules]]
+match = ["host/ap"]
+advisories = "vendor/firmware"
+"#,
+        )
+        .unwrap();
+        let image = |name: &str| Component {
+            id: "s/c".into(),
+            stack: "s".into(),
+            what: Deployed::Image {
+                name: name.into(),
+                tag: "1.0".into(),
+                digest: None,
+                runs: true,
+            },
+        };
+        let device = |id: &str| Component {
+            id: id.into(),
+            stack: "host".into(),
+            what: Deployed::Observed {
+                entry: "e".into(),
+                name: "Device".into(),
+                version: "1.0".into(),
+            },
+        };
+        let at = |c: &Component, source: Option<&str>| {
+            let rule = rules.resolve(c.rule_name());
+            GitHubAdvisories::repository(&AdvisoryQuery {
+                component: c,
+                rule: &rule,
+                offers: &[],
+                source,
+            })
+            .map(|r| format!("{}/{}", r.owner, r.name))
+        };
+        let label = Some("https://github.com/example/app");
+        assert_eq!(
+            at(&image("example/app"), label).as_deref(),
+            Some("example/app")
+        );
+        assert_eq!(at(&image("example/app"), None), None);
+        // an own build following its branch runs a commit: not asked
+        assert_eq!(at(&image("example/bot"), label), None);
+        // a device only when a rule names the repository
+        assert_eq!(at(&device("host/other"), label), None);
+        assert_eq!(
+            at(&device("host/ap"), None).as_deref(),
+            Some("vendor/firmware")
+        );
+    }
 
     fn advisory(entries: &[(&str, &str, &str)]) -> RepoAdvisory {
         RepoAdvisory {
