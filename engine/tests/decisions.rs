@@ -158,11 +158,39 @@ async fn decisions_hide_findings_and_an_urgent_one_breaks_through_a_snooze() {
         },
     );
     assert_eq!(hidden(T0), vec!["upgrade 2.0", "security GHSA-test-0001"]);
+    // a possible advisory ticked off hides no finding, a confirmed one with its id neither
+    // (U4c)
+    h.store.resume("web/app", "@admin:example.org", T0).unwrap();
+    decide(
+        &h,
+        Decided::IgnoreAdvisory {
+            advisory: "GHSA-test-0001".into(),
+        },
+    );
+    assert!(hidden(T0).is_empty());
+    assert_eq!(
+        h.store.decisions(T0).unwrap()[0].what,
+        Decided::IgnoreAdvisory {
+            advisory: "GHSA-test-0001".into()
+        }
+    );
+    decide(
+        &h,
+        Decided::Ignore {
+            version: Some("2.0".into()),
+        },
+    );
+    decide(
+        &h,
+        Decided::Acknowledge {
+            finding: security.id,
+        },
+    );
 
-    // resume lifts everything, the 🔕 too (U3c), and keeps when
+    // resume lifts everything, the 🔕 and ticked-off advisories too (U3c), and keeps when
     assert_eq!(
         h.store.resume("web/app", "@admin:example.org", T0).unwrap(),
-        2
+        3
     );
     assert!(hidden(T0).is_empty());
     assert!(h.store.decisions(T0).unwrap().is_empty());

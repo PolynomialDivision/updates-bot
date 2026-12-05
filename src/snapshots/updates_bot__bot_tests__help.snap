@@ -11,7 +11,7 @@ updates-bot: reading is for everyone here, check, snooze, ignore and resume for 
 !updates ignored: what is snoozed or ignored
 !updates check [name]: a round now (one at a time)
 !updates snooze <name> <duration>: not in reports until then (7d, 4w)
-!updates ignore <name> [version|all]: never report this version (default: what is open now), or the component at all
+!updates ignore <name> [version|GHSA-…|all]: never report this version (default: what is open now), a possible advisory, or the component at all
 !updates resume <name>: report it again (lifts snooze, ignore and 🔕)
 --- html
 (none)

@@ -191,13 +191,7 @@ impl Values {
                 .iter()
                 .filter(|c| c.advisories.as_ref().is_some_and(|a| a.failure.is_some()))
                 .count(),
-            possible: snapshot
-                .components
-                .iter()
-                .filter(|c| !view::ignored_completely(snapshot, &c.id))
-                .filter_map(|c| c.advisories.as_ref())
-                .map(|a| a.possible.len())
-                .sum(),
+            possible: view::possible(snapshot).len(),
             rows: snapshot.components.iter().map(row).collect(),
         }
     }

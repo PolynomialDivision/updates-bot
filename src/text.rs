@@ -266,6 +266,7 @@ pub fn decisions(snapshot: &Snapshot, times: &Times) -> String {
             Decided::Ignore { version: Some(v) } => format!("{v} ignored"),
             Decided::Ignore { version: None } => "ignored completely".to_owned(),
             Decided::Acknowledge { finding } => format!("finding {finding} seen"),
+            Decided::IgnoreAdvisory { advisory } => format!("possible advisory {advisory} ignored"),
         };
         let _ = writeln!(
             out,

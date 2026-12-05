@@ -524,8 +524,9 @@ fn short_answers() {
 
 /// The house with advisories: one confirmed fix without an image yet, possible ones (one with
 /// a summary and reason that try to be markup), a list that could not be read, a version
-/// that could not be compared, an update whose notes name security fixes, and a component
-/// ignored completely whose possible advisory is left out.
+/// that could not be compared, an update whose notes name security fixes, a component
+/// ignored completely whose possible advisory is left out, and a possible advisory ticked off
+/// (U4c).
 fn advised_house() -> Snapshot {
     let mut snapshot = house();
     let state = |repository: &str| AdvisoryState {
@@ -552,12 +553,20 @@ fn advised_house() -> Snapshot {
         match c.id.as_str() {
             "auth/authentik" => {
                 let mut a = state("goauthentik/authentik");
-                a.possible = vec![possible(
-                    "GHSA-qvxx-mfm6-626f",
-                    Severity::Moderate,
-                    "<= 2026.8.7 → None",
-                    "affected, and no fixed version is named",
-                )];
+                a.possible = vec![
+                    possible(
+                        "GHSA-qvxx-mfm6-626f",
+                        Severity::Moderate,
+                        "<= 2026.8.7 → None",
+                        "affected, and no fixed version is named",
+                    ),
+                    possible(
+                        "GHSA-tttt-tttt-tttt",
+                        Severity::Low,
+                        "> main@4ffa26c9 → > main@4eb1003",
+                        "the range \"> main@4ffa26c9\" is not read",
+                    ),
+                ];
                 c.advisories = Some(a);
                 c.findings.push(Finding {
                     detail: Detail {
@@ -613,13 +622,24 @@ fn advised_house() -> Snapshot {
             _ => {}
         }
     }
-    snapshot.decisions = vec![Decision {
-        id: 1,
-        component_id: "etherpad/postgresql".into(),
-        what: Decided::Ignore { version: None },
-        made_by: "@admin:example.org".into(),
-        made_at: T0,
-    }];
+    snapshot.decisions = vec![
+        Decision {
+            id: 1,
+            component_id: "etherpad/postgresql".into(),
+            what: Decided::Ignore { version: None },
+            made_by: "@admin:example.org".into(),
+            made_at: T0,
+        },
+        Decision {
+            id: 2,
+            component_id: "auth/authentik".into(),
+            what: Decided::IgnoreAdvisory {
+                advisory: "GHSA-tttt-tttt-tttt".into(),
+            },
+            made_by: "@admin:example.org".into(),
+            made_at: T0,
+        },
+    ];
     snapshot
 }
 

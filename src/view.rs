@@ -7,9 +7,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use updates_engine::{
+    advisories::Assessed,
     check::{ComponentReport, Snapshot, Status},
     clock::Timestamp,
-    store::{Advisory, Decision, Finding, Slot},
+    store::{Advisory, Decided, Decision, Finding, Slot},
     versions::Change,
 };
 
@@ -95,7 +96,6 @@ impl Board {
             }
             if !ignored_completely(snapshot, &component.id) {
                 if let Some(state) = &component.advisories {
-                    board.possible += state.possible.len();
                     board.advisories_unread += usize::from(state.failure.is_some());
                 }
             }
@@ -154,6 +154,7 @@ impl Board {
                 entry.first_seen = entry.first_seen.min(line.first_seen);
             }
         }
+        board.possible = possible(snapshot).len();
         board.lines = one_line_per_release(lines.into_values().collect());
         board
             .lines
@@ -271,12 +272,49 @@ pub fn is_unchecked(component: &ComponentReport) -> bool {
 
 /// `ignore <name> all`: nothing of the component is reported, its advisories neither.
 pub fn ignored_completely(snapshot: &Snapshot, id: &str) -> bool {
+    snapshot
+        .decisions
+        .iter()
+        .any(|d| d.component_id == id && matches!(d.what, Decided::Ignore { version: None }))
+}
+
+/// The possible advisories the lists show and count: not those of a component ignored
+/// completely, nor those ticked off one by one (`ignore <name> <GHSA-…>`, U4c).
+pub fn possible(snapshot: &Snapshot) -> Vec<(&ComponentReport, &Assessed)> {
+    snapshot
+        .components
+        .iter()
+        .filter(|c| !ignored_completely(snapshot, &c.id))
+        .flat_map(|c| {
+            c.advisories
+                .iter()
+                .flat_map(|a| &a.possible)
+                .filter(|p| !ticked_off(snapshot, &c.id, &p.ghsa_id))
+                .map(move |p| (c, p))
+        })
+        .collect()
+}
+
+/// How many possible advisories are ticked off: on a list, but left out.
+pub fn possible_ticked_off(snapshot: &Snapshot) -> usize {
+    snapshot
+        .components
+        .iter()
+        .filter(|c| !ignored_completely(snapshot, &c.id))
+        .flat_map(|c| {
+            c.advisories
+                .iter()
+                .flat_map(|a| &a.possible)
+                .filter(|p| ticked_off(snapshot, &c.id, &p.ghsa_id))
+        })
+        .count()
+}
+
+/// Whether the possible advisory `ghsa` of a component is ticked off.
+fn ticked_off(snapshot: &Snapshot, id: &str, ghsa: &str) -> bool {
     snapshot.decisions.iter().any(|d| {
         d.component_id == id
-            && matches!(
-                d.what,
-                updates_engine::store::Decided::Ignore { version: None }
-            )
+            && matches!(&d.what, Decided::IgnoreAdvisory { advisory } if advisory == ghsa)
     })
 }
 

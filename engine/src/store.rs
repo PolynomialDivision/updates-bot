@@ -1269,6 +1269,9 @@ impl Store {
                     "acknowledge" => Decided::Acknowledge {
                         finding: r.get::<_, Option<i64>>(4)?.unwrap_or(0),
                     },
+                    "ignore-advisory" => Decided::IgnoreAdvisory {
+                        advisory: r.get::<_, Option<String>>(3)?.unwrap_or_default(),
+                    },
                     _ => Decided::Ignore { version: r.get(3)? },
                 };
                 Ok(Decision {
@@ -1283,8 +1286,9 @@ impl Store {
         })
     }
 
-    /// Lift every decision about a component (snoozes, ignores and the 🔕 on its urgent
-    /// findings: U3c, one command for "report it again"): how many there were. When it was
+    /// Lift every decision about a component (snoozes, ignores, possible advisories ticked off
+    /// and the 🔕 on its urgent findings: U3c, one command for "report it again"): how many
+    /// there were. When it was
     /// resumed is kept, so that a 🔕 given before is not learnt again from the message that
     /// still carries it ([`Store::resumed`]).
     pub fn resume(&self, component: &str, made_by: &str, now: Timestamp) -> Result<usize> {
@@ -1292,7 +1296,7 @@ impl Store {
             let tx = c.transaction()?;
             let lifted = tx.execute(
                 "DELETE FROM decisions WHERE component_id = ?1
-                     AND kind IN ('snooze', 'ignore', 'acknowledge')",
+                     AND kind IN ('snooze', 'ignore', 'acknowledge', 'ignore-advisory')",
                 [component],
             )?;
             tx.execute(
@@ -1407,6 +1411,10 @@ pub enum Decided {
     Ignore { version: Option<String> },
     /// An urgent finding was seen: no more reminders of it.
     Acknowledge { finding: i64 },
+    /// A possible advisory ticked off (U4c): left out of the possible list. Never hides a
+    /// finding: confirmed, the advisory is reported (🔕 and `ignore … all` are for that).
+    #[serde(rename = "ignore-advisory")]
+    IgnoreAdvisory { advisory: String },
 }
 
 impl Decided {
@@ -1416,6 +1424,9 @@ impl Decided {
             Decided::Snooze { until } => ("snooze", None, None, Some(*until)),
             Decided::Ignore { version } => ("ignore", version.as_deref(), None, None),
             Decided::Acknowledge { finding } => ("acknowledge", None, Some(*finding), None),
+            Decided::IgnoreAdvisory { advisory } => {
+                ("ignore-advisory", Some(advisory.as_str()), None, None)
+            }
         }
     }
 }
@@ -1427,6 +1438,7 @@ impl Decision {
             return false;
         }
         match &self.what {
+            Decided::IgnoreAdvisory { .. } => false,
             Decided::Ignore { version: None } => true,
             Decided::Acknowledge { finding: id } => *id == finding.id,
             // an urgent security finding breaks through a snooze and an ignored version

@@ -17,6 +17,8 @@ msgtype: m.notice
 **Not read or not compared**
 - cloud/nextcloud_base: not read since 2026-12-03 00:00: api.github.com: 4 requests left this hour, kept for release notes
 - misc/thing: 3 advisories not compared: "latest" is no plain version
+
+1 possible advisory ignored · `!updates ignored`
 --- html
 <p><strong>Security advisories</strong> · 2 confirmed, 2 possible</p>
 <p><strong>Confirmed</strong></p>
@@ -34,3 +36,4 @@ msgtype: m.notice
 <li>cloud/nextcloud_base: not read since 2026-12-03 00:00: api.github.com: 4 requests left this hour, kept for release notes</li>
 <li>misc/thing: 3 advisories not compared: "latest" is no plain version</li>
 </ul>
+<p>1 possible advisory ignored · <code>!updates ignored</code></p>

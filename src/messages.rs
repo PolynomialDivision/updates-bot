@@ -114,11 +114,7 @@ fn report_text(board: &Board, heading: Heading) -> Text {
             format!(
                 "{} possible {} · ",
                 board.possible,
-                if board.possible == 1 {
-                    "advisory"
-                } else {
-                    "advisories"
-                }
+                advisories(board.possible)
             ),
             "`!updates security`",
         ));
@@ -156,6 +152,15 @@ fn shares(board: &Board, heading: Heading) -> [usize; SECTIONS.len()] {
         left -= more;
     }
     shown
+}
+
+/// `advisory`, `advisories`.
+fn advisories(n: usize) -> &'static str {
+    if n == 1 {
+        "advisory"
+    } else {
+        "advisories"
+    }
 }
 
 /// `1 component`, `2 components`.
@@ -413,6 +418,7 @@ fn decided(what: &Decided, times: &Times, c: Option<&ComponentReport>) -> String
         Decided::Ignore { version: Some(v) } => format!("Ignored: {v}"),
         Decided::Ignore { version: None } => "Ignored completely".to_owned(),
         Decided::Acknowledge { .. } => "Security finding seen (🔕)".to_owned(),
+        Decided::IgnoreAdvisory { advisory } => format!("Ignored: possible advisory {advisory}"),
     }
 }
 
@@ -629,7 +635,7 @@ pub fn status(input: &StatusInput<'_>) -> Message {
     for d in &snapshot.decisions {
         match d.what {
             Decided::Snooze { .. } => snoozed += 1,
-            Decided::Ignore { .. } => ignored += 1,
+            Decided::Ignore { .. } | Decided::IgnoreAdvisory { .. } => ignored += 1,
             Decided::Acknowledge { .. } => seen += 1,
         }
     }
@@ -651,16 +657,18 @@ pub fn ignored(snapshot: &Snapshot, times: &Times) -> Message {
     }
     let mut text = Text::new().markup("**Snoozed and ignored**");
     for d in &snapshot.decisions {
-        let mut words = format!(
-            "{} · {}",
-            d.component_id,
-            decided(
-                &d.what,
-                times,
-                snapshot.components.iter().find(|c| c.id == d.component_id)
-            )
-            .to_lowercase()
+        let what = decided(
+            &d.what,
+            times,
+            snapshot.components.iter().find(|c| c.id == d.component_id),
         );
+        // the sentence's first letter only: an advisory's id or a tag keeps its case
+        let mut chars = what.chars();
+        let what: String = chars
+            .next()
+            .map(|c| c.to_lowercase().chain(chars).collect())
+            .unwrap_or_default();
+        let mut words = format!("{} · {what}", d.component_id);
         if let Decided::Acknowledge { finding } = d.what {
             if let Some(f) = snapshot
                 .components
@@ -735,7 +743,8 @@ fn advisories_status(mut text: Text, snapshot: &Snapshot, times: &Times) -> Text
 }
 
 /// `!updates security`: every security finding, and every advisory that only might concern
-/// a component, with why it is not confirmed. Components ignored completely are left out.
+/// a component, with why it is not confirmed; those ticked off counted at the end (U4c).
+/// Components ignored completely are left out.
 pub fn security(snapshot: &Snapshot, times: &Times) -> Message {
     let shown: Vec<&ComponentReport> = snapshot
         .components
@@ -751,15 +760,7 @@ pub fn security(snapshot: &Snapshot, times: &Times) -> Message {
                 .map(move |f| (*c, f))
         })
         .collect();
-    let possible: Vec<(&ComponentReport, &Assessed)> = shown
-        .iter()
-        .flat_map(|c| {
-            c.advisories
-                .iter()
-                .flat_map(|a| &a.possible)
-                .map(move |p| (*c, p))
-        })
-        .collect();
+    let possible: Vec<(&ComponentReport, &Assessed)> = view::possible(snapshot);
     let mut text = Text::new().markup("**Security advisories**");
     if confirmed.is_empty() && possible.is_empty() {
         text = text.push(" · none open");
@@ -841,6 +842,16 @@ pub fn security(snapshot: &Snapshot, times: &Times) -> Message {
             text = text.markup("\n- ").push(note);
         }
     }
+    let ticked = view::possible_ticked_off(snapshot);
+    if ticked > 0 {
+        text = text
+            .markup("\n\n")
+            .push(format!(
+                "{ticked} possible {} ignored · ",
+                advisories(ticked)
+            ))
+            .markup("`!updates ignored`");
+    }
     Message::markdown(text).notice()
 }
 
@@ -869,6 +880,35 @@ pub fn ignoring(names: &[&ComponentReport], what: &[Option<String>]) -> Message 
         .map(|v| v.clone().unwrap_or_else(|| "everything".to_owned()))
         .collect();
     note(format!("Ignored for {}: {}.", ids(names), what.join(", ")))
+}
+
+/// `ignore <name> <GHSA-…>` for an advisory confirmed for the component.
+pub fn advisory_confirmed(id: &str, names: &[&ComponentReport]) -> Message {
+    note(format!(
+        "{id} is confirmed for {}, not only possible: it stays in the reports. A 🔕 on its \
+         message stops the reminders; ignore <name> all ignores the component.",
+        ids(names)
+    ))
+}
+
+/// `ignore <name> <GHSA-…>`: ticked off, or not on the list.
+pub fn advisory_ignored(
+    id: &str,
+    names: &[&ComponentReport],
+    ignored: &[&ComponentReport],
+) -> Message {
+    note(if ignored.is_empty() {
+        format!(
+            "{id} is not among the possible advisories of {}: !updates security lists them.",
+            ids(names)
+        )
+    } else {
+        format!(
+            "Ignored for {}: the possible advisory {id}. Confirmed, it is reported all the same; \
+             resume lists it again.",
+            ids(ignored)
+        )
+    })
 }
 
 pub fn resumed(names: &[&ComponentReport], lifted: usize) -> Message {

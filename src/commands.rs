@@ -43,9 +43,9 @@ pub const COMMANDS: Commands = Commands::family(
         Spec::new(
             "ignore",
             "",
-            "never report this version (default: what is open now), or the component at all",
+            "never report this version (default: what is open now), a possible advisory, or the component at all",
         )
-        .usage("<name> [version|all]")
+        .usage("<name> [version|GHSA-…|all]")
         .admin(),
         Spec::new(
             "resume",
@@ -179,7 +179,7 @@ fn ignore(core: &Core, rest: &str, sender: &str, now: Timestamp) -> Result<Messa
     let snapshot = core.engine.snapshot(now)?;
     let rest = rest.trim();
     if rest.is_empty() {
-        return Ok(usage("ignore <name> [version|all]"));
+        return Ok(usage("ignore <name> [version|GHSA-…|all]"));
     }
     // the whole rest when it is a name (it may have blanks), else name and version
     let (name, version) = match name_and_last(rest) {
@@ -193,6 +193,7 @@ fn ignore(core: &Core, rest: &str, sender: &str, now: Timestamp) -> Result<Messa
         Err(answer) => return Ok(*answer),
     };
     let versions: Vec<Option<String>> = match version {
+        Some(v) if is_advisory_id(v) => return ignore_advisory(core, &found, v, sender, now),
         Some(v) if v.eq_ignore_ascii_case("all") => vec![None],
         Some(v) if v.len() > 128 || v.chars().any(char::is_control) => {
             return Ok(messages::note("That is no version."));
@@ -229,6 +230,60 @@ fn ignore(core: &Core, rest: &str, sender: &str, now: Timestamp) -> Result<Messa
         }
     }
     Ok(messages::ignoring(&found, &versions))
+}
+
+/// `GHSA-xxxx-xxxx-xxxx`: an advisory, not a version.
+fn is_advisory_id(word: &str) -> bool {
+    word.get(..5)
+        .is_some_and(|p| p.eq_ignore_ascii_case("GHSA-"))
+        && word.len() <= 64
+        && word.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// `ignore <name> <GHSA-…>`: a possible advisory off the list (U4c). A confirmed one is
+/// refused: it is a finding, seen with 🔕 or ignored with the component (`all`).
+fn ignore_advisory(
+    core: &Core,
+    found: &[&ComponentReport],
+    id: &str,
+    sender: &str,
+    now: Timestamp,
+) -> Result<Message> {
+    let confirmed: Vec<&ComponentReport> = found
+        .iter()
+        .copied()
+        .filter(|c| {
+            c.findings
+                .iter()
+                .any(|f| f.slot == Slot::Security && f.target.eq_ignore_ascii_case(id))
+        })
+        .collect();
+    if !confirmed.is_empty() {
+        return Ok(messages::advisory_confirmed(id, &confirmed));
+    }
+    let mut ignored = Vec::new();
+    let mut named = id.to_owned();
+    for c in found {
+        let Some(p) = c
+            .advisories
+            .iter()
+            .flat_map(|a| &a.possible)
+            .find(|p| p.ghsa_id.eq_ignore_ascii_case(id))
+        else {
+            continue;
+        };
+        core.engine.store().decide(&NewDecision {
+            component_id: c.id.clone(),
+            what: Decided::IgnoreAdvisory {
+                advisory: p.ghsa_id.clone(),
+            },
+            made_by: sender.to_owned(),
+            made_at: now,
+        })?;
+        ignored.push(*c);
+        named.clone_from(&p.ghsa_id);
+    }
+    Ok(messages::advisory_ignored(&named, found, &ignored))
 }
 
 fn resume(core: &Core, rest: &str, sender: &str, now: Timestamp) -> Result<Message> {

@@ -853,6 +853,48 @@ async fn a_possible_advisory_is_counted_never_sent_and_a_list_not_read_is_said()
         ),
         "{security}"
     );
+    // ticked off: out of the list and the count, back with resume (U4c)
+    let answer = bench
+        .command(ADMIN, "!updates ignore web/app ghsa-pppp-pppp-pppp")
+        .await;
+    assert!(
+        answer.contains("Ignored for web/app: the possible advisory GHSA-pppp-pppp-pppp."),
+        "{answer}"
+    );
+    let security = bench.command(ALICE, "!updates security").await;
+    assert!(security.contains("· none open"), "{security}");
+    assert!(
+        security.contains("1 possible advisory ignored · `!updates ignored`"),
+        "{security}"
+    );
+    let ignored = bench.command(ALICE, "!updates ignored").await;
+    assert!(
+        ignored.contains("web/app · ignored: possible advisory GHSA-pppp-pppp-pppp"),
+        "{ignored}"
+    );
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(!now.contains("possible"), "{now}");
+    let answer = bench
+        .command(ADMIN, "!updates ignore web/app GHSA-none-none-none")
+        .await;
+    assert!(
+        answer.contains("GHSA-none-none-none is not among the possible advisories of web/app"),
+        "{answer}"
+    );
+    // a confirmed advisory is not ticked off so
+    bench.advisories.add("org/app", "1.1", Severity::Moderate);
+    bench.round().await;
+    let answer = bench
+        .command(ADMIN, "!updates ignore web/app GHSA-abcd-1234-wxyz")
+        .await;
+    assert!(
+        answer.contains("GHSA-abcd-1234-wxyz is confirmed for web/app, not only possible"),
+        "{answer}"
+    );
+    let resumed = bench.command(ADMIN, "!updates resume web/app").await;
+    assert!(resumed.contains("(1 lifted)"), "{resumed}");
+    let security = bench.command(ALICE, "!updates security").await;
+    assert!(security.contains("1 confirmed, 1 possible"), "{security}");
     // the list cannot be read: said, and what was found stays
     bench
         .advisories
