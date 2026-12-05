@@ -4,9 +4,9 @@
 //! What is sent when:
 //! - the first round over everything that ended (directory read, something checked): the
 //!   "first inventory", once;
-//! - the weekly slot: a report when a finding came up that no message showed, a reminder
-//!   when nothing did but findings are open and the last report is `reminder_weeks` old,
-//!   else nothing;
+//! - the weekly slot: a report when a finding came up that no message showed (or a possible
+//!   advisory no report counted), a reminder when nothing did but findings are open and the
+//!   last report is `reminder_weeks` old, else nothing;
 //! - an urgent finding (a security fix ready to install, from `URGENT_FROM`): one message
 //!   per round for all that no message told, within the urgent hours, once per finding;
 //! - nothing else: a restart, a deploy, a source down or a stack away for a while change no
@@ -257,7 +257,7 @@ impl Core {
         let telling = Telling {
             key: FIRST.to_owned(),
             kind: Kind::First,
-            findings: board.findings(),
+            findings: board.told(),
             urgent,
             message: messages::report(&board, Heading::First),
         };
@@ -348,7 +348,9 @@ impl Core {
         }
         self.learn_acknowledgements(now).await;
         let (_, board, _) = self.board(now).await?;
-        let kind = if board.new_lines() > 0 {
+        // a new possible advisory is something new for the report, never for an urgent
+        // message (U4c)
+        let kind = if board.new_lines() > 0 || board.possible_new > 0 {
             Kind::Weekly
         } else {
             let last = self.sent.last_report().await?.map_or(0, |r| r.at);
@@ -367,7 +369,7 @@ impl Core {
         let telling = Telling {
             key,
             kind,
-            findings: board.findings(),
+            findings: board.told(),
             urgent: Vec::new(),
             message: messages::report(&board, heading),
         };

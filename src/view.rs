@@ -80,6 +80,10 @@ pub struct Board {
     pub unchecked: usize,
     /// Advisories that might concern a component, not confirmed (`!updates security`).
     pub possible: usize,
+    /// Of those, the ones no report counted yet (U4c).
+    pub possible_new: usize,
+    /// Their keys, for the report that counts them.
+    pub possible_keys: Vec<Key>,
     /// Components whose advisories could not be read last time.
     pub advisories_unread: usize,
 }
@@ -154,7 +158,13 @@ impl Board {
                 entry.first_seen = entry.first_seen.min(line.first_seen);
             }
         }
-        board.possible = possible(snapshot).len();
+        for (component, assessed) in possible(snapshot) {
+            board.possible += 1;
+            board.possible_new += usize::from(!told.has_possible(&component.id, &assessed.ghsa_id));
+            board
+                .possible_keys
+                .push(Key::possible(&component.id, &assessed.ghsa_id));
+        }
         board.lines = one_line_per_release(lines.into_values().collect());
         board
             .lines
@@ -172,6 +182,13 @@ impl Board {
             .iter()
             .flat_map(|l| l.findings.iter().map(Key::of))
             .collect()
+    }
+
+    /// What a report tells: its findings, and the possible advisories it counts.
+    pub fn told(&self) -> Vec<Key> {
+        let mut keys = self.findings();
+        keys.extend(self.possible_keys.iter().cloned());
+        keys
     }
 
     pub fn in_section(&self, section: Section) -> Vec<&Line> {

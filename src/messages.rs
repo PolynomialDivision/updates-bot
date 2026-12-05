@@ -108,16 +108,31 @@ fn report_text(board: &Board, heading: Heading) -> Text {
             "`!updates ignored`",
         ));
     }
-    // possible advisories are counted, never listed in a report (U4b)
-    if board.possible > 0 {
-        footer.push((
-            format!(
-                "{} possible {} · ",
-                board.possible,
-                advisories(board.possible)
-            ),
-            "`!updates security`",
-        ));
+    // possible advisories are counted, never listed in a report (U4b); a weekly report
+    // counts the new ones only, the first inventory and `!updates` all (U4c: "41 possible
+    // advisories" in every report was noise)
+    let possible = match heading {
+        Heading::Weekly | Heading::Reminder if board.possible_new > 0 => Some(format!(
+            "{} new possible {} · ",
+            board.possible_new,
+            advisories(board.possible_new)
+        )),
+        Heading::Weekly | Heading::Reminder => None,
+        Heading::Now if board.possible_new > 0 => Some(format!(
+            "{} possible {}, {} new · ",
+            board.possible,
+            advisories(board.possible),
+            board.possible_new
+        )),
+        Heading::First | Heading::Now if board.possible > 0 => Some(format!(
+            "{} possible {} · ",
+            board.possible,
+            advisories(board.possible)
+        )),
+        Heading::First | Heading::Now => None,
+    };
+    if let Some(words) = possible {
+        footer.push((words, "`!updates security`"));
     }
     if board.advisories_unread > 0 {
         footer.push((
@@ -743,9 +758,9 @@ fn advisories_status(mut text: Text, snapshot: &Snapshot, times: &Times) -> Text
 }
 
 /// `!updates security`: every security finding, and every advisory that only might concern
-/// a component, with why it is not confirmed; those ticked off counted at the end (U4c).
-/// Components ignored completely are left out.
-pub fn security(snapshot: &Snapshot, times: &Times) -> Message {
+/// a component, with why it is not confirmed; those no report counted yet first and marked
+/// new, those ticked off counted at the end (U4c). Components ignored completely are left out.
+pub fn security(snapshot: &Snapshot, told: &Told, times: &Times) -> Message {
     let shown: Vec<&ComponentReport> = snapshot
         .components
         .iter()
@@ -760,7 +775,11 @@ pub fn security(snapshot: &Snapshot, times: &Times) -> Message {
                 .map(move |f| (*c, f))
         })
         .collect();
-    let possible: Vec<(&ComponentReport, &Assessed)> = view::possible(snapshot);
+    let mut possible: Vec<(&ComponentReport, &Assessed, bool)> = view::possible(snapshot)
+        .into_iter()
+        .map(|(c, p)| (c, p, !told.has_possible(&c.id, &p.ghsa_id)))
+        .collect();
+    possible.sort_by_key(|(_, _, new)| !new);
     let mut text = Text::new().markup("**Security advisories**");
     if confirmed.is_empty() && possible.is_empty() {
         text = text.push(" · none open");
@@ -799,7 +818,7 @@ pub fn security(snapshot: &Snapshot, times: &Times) -> Message {
             .markup("\n\n")
             .bold("Possible")
             .push(" (not confirmed: no message is sent for these)");
-        for (c, p) in possible.iter().take(MAX_POSSIBLE) {
+        for (c, p, new) in possible.iter().take(MAX_POSSIBLE) {
             text = text.markup("\n- ").push(format!(
                 "{} {} · {}, {} · {}",
                 c.id,
@@ -813,6 +832,9 @@ pub fn security(snapshot: &Snapshot, times: &Times) -> Message {
             ));
             if let Some(url) = p.url.as_ref().filter(|u| view::is_link(u)) {
                 text = text.push(" · ").link("advisory", url);
+            }
+            if *new {
+                text = text.push(" · new");
             }
         }
         if possible.len() > MAX_POSSIBLE {

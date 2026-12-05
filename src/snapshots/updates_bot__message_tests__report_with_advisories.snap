@@ -23,7 +23,7 @@ Behind their branch: calendar-bot 3 commits
 
 1 could not be checked · `!updates status`  
 1 snoozed or ignored · `!updates ignored`  
-2 possible advisories · `!updates security`  
+1 new possible advisory · `!updates security`  
 advisories of 1 component not read · `!updates status`
 --- html
 <p><strong>Software updates</strong> · 5 new, 8 open</p>
@@ -46,5 +46,5 @@ advisories of 1 component not read · `!updates status`
 <p>Behind their branch: calendar-bot 3 commits</p>
 <p>1 could not be checked · <code>!updates status</code><br />
 1 snoozed or ignored · <code>!updates ignored</code><br />
-2 possible advisories · <code>!updates security</code><br />
+1 new possible advisory · <code>!updates security</code><br />
 advisories of 1 component not read · <code>!updates status</code></p>

@@ -93,7 +93,7 @@ pub async fn answer(core: &Core, call: &Call, text: &str, sender: &str) -> Resul
                 times: &times,
             })
         }
-        "security" => messages::security(&core.engine.snapshot(now)?, &times),
+        "security" => messages::security(&core.engine.snapshot(now)?, &core.told().await?, &times),
         "ignored" => {
             core.learn_acknowledgements(now).await;
             messages::ignored(&core.engine.snapshot(now)?, &times)

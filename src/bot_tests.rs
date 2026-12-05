@@ -843,7 +843,7 @@ async fn a_possible_advisory_is_counted_never_sent_and_a_list_not_read_is_said()
     assert_eq!(bench.messages().await.len(), 1);
     let now = bench.command(ALICE, "!updates").await;
     assert!(
-        now.contains("1 possible advisory · `!updates security`"),
+        now.contains("1 possible advisory, 1 new · `!updates security`"),
         "{now}"
     );
     let security = bench.command(ALICE, "!updates security").await;
@@ -853,6 +853,25 @@ async fn a_possible_advisory_is_counted_never_sent_and_a_list_not_read_is_said()
         ),
         "{security}"
     );
+    assert!(
+        security.contains("/GHSA-pppp-pppp-pppp) · new"),
+        "{security}"
+    );
+    // new since the first inventory: the weekly report counts it (U4c), once
+    bench.at(T0 + 3 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Done);
+    let messages = bench.messages().await;
+    assert_eq!(messages.len(), 2);
+    assert!(
+        messages[1].contains("1 new possible advisory · `!updates security`"),
+        "{}",
+        messages[1]
+    );
+    bench.at(T0 + 10 * DAY + 9 * HOUR);
+    assert_eq!(bench.weekly().await, Outcome::Skipped);
+    let security = bench.command(ALICE, "!updates security").await;
+    assert!(!security.contains(" · new"), "{security}");
+
     // ticked off: out of the list and the count, back with resume (U4c)
     let answer = bench
         .command(ADMIN, "!updates ignore web/app ghsa-pppp-pppp-pppp")
@@ -907,7 +926,7 @@ async fn a_possible_advisory_is_counted_never_sent_and_a_list_not_read_is_said()
     let status = bench.command(ALICE, "!updates status").await;
     assert!(
         status.contains(
-            "not read since 2026-12-04 10:00: web/app, web/postgres: api.github.com: HTTP 403"
+            "not read since 2026-12-14 09:00: web/app, web/postgres: api.github.com: HTTP 403"
         ),
         "{status}"
     );

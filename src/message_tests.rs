@@ -643,18 +643,48 @@ fn advised_house() -> Snapshot {
     snapshot
 }
 
+/// The findings `ids` and authentik's possible advisory counted a day ago; Nextcloud's is new.
+fn told_advised(snapshot: &Snapshot) -> Told {
+    let mut keys: Vec<Key> = snapshot
+        .components
+        .iter()
+        .flat_map(|c| &c.findings)
+        .filter(|f| [1, 2, 3, 4, 6].contains(&f.id))
+        .map(Key::of)
+        .collect();
+    keys.push(Key::possible("auth/authentik", "GHSA-qvxx-mfm6-626f"));
+    Told::shown(keys, T0 - DAY)
+}
+
 #[test]
 fn advisories_in_every_text() {
     let advised = advised_house();
+    let told = told_advised(&advised);
     insta::assert_snapshot!(
         "security_full",
-        shown(&messages::security(&advised, &times()))
+        shown(&messages::security(&advised, &told, &times()))
     );
-    let board = Board::of(&advised, &told(&advised, &[1, 2, 3, 4, 6]), T0);
+    let board = Board::of(&advised, &told, T0);
     insta::assert_snapshot!(
         "report_with_advisories",
         shown(&messages::report(&board, Heading::Weekly))
     );
+    // the weekly report counts the new possible advisories, the first inventory and
+    // `!updates` all of them (U4c); none new, the weekly report says nothing of them
+    let first = shown(&messages::report(&board, Heading::First));
+    assert!(
+        first.contains("2 possible advisories · `!updates security`"),
+        "{first}"
+    );
+    let now = shown(&messages::report(&board, Heading::Now));
+    assert!(
+        now.contains("2 possible advisories, 1 new · `!updates security`"),
+        "{now}"
+    );
+    let quiet = Board::of(&advised, &Told::shown(board.told(), T0), T0);
+    assert_eq!((quiet.possible, quiet.possible_new), (2, 0));
+    let weekly = shown(&messages::report(&quiet, Heading::Weekly));
+    assert!(!weekly.contains("possible"), "{weekly}");
     insta::assert_snapshot!(
         "status_with_advisories",
         shown(&messages::status(&StatusInput {
@@ -680,7 +710,10 @@ fn advisories_in_every_text() {
     );
     // nothing at all
     let none = snapshot(vec![component("db/postgres", "postgres", "16")]);
-    insta::assert_snapshot!("security_none", shown(&messages::security(&none, &times())));
+    insta::assert_snapshot!(
+        "security_none",
+        shown(&messages::security(&none, &Told::default(), &times()))
+    );
 }
 
 #[test]

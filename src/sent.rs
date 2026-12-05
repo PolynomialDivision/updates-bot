@@ -12,6 +12,8 @@
 //! quiet, something old told again as new). By content, a finding the engine finds again
 //! after losing its database is the one told before; a finding that ended after it was told
 //! and came back (a rollback, a device that updated and has the next update) is new again.
+//! The possible advisories a report counted are kept the same way (slot `possible`, U4c): a
+//! report counts only the new ones.
 //! A lost `bot.sqlite` has no first inventory: the next round sends one, labelled so.
 
 use std::collections::HashMap;
@@ -73,7 +75,19 @@ impl Key {
     fn with_slot(component: String, slot: Slot, target: String) -> Key {
         Key(component, slot.as_str().to_owned(), target)
     }
+
+    /// A possible advisory a report counted (U4c): new ones are said, once.
+    pub fn possible(component: &str, advisory: &str) -> Key {
+        Key(
+            component.to_owned(),
+            POSSIBLE.to_owned(),
+            advisory.to_owned(),
+        )
+    }
 }
+
+/// The slot of a possible advisory's key: none of the findings' slots.
+const POSSIBLE: &str = "possible";
 
 /// What was told, against what the engine says ended since.
 #[derive(Debug, Clone, Default)]
@@ -104,6 +118,11 @@ impl Told {
             at: findings.into_iter().map(|k| (k, at)).collect(),
             ended: HashMap::new(),
         }
+    }
+
+    /// Whether a report counted this possible advisory of the component.
+    pub fn has_possible(&self, component: &str, advisory: &str) -> bool {
+        self.at.contains_key(&Key::possible(component, advisory))
     }
 
     /// Whether a message showed this finding: its key was told, and no finding with that key
