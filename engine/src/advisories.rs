@@ -12,7 +12,9 @@
 //! - **What it says**: confirmed only when every one of the advisory's entries for the
 //!   package is read, the installed version lies in a branch, and that branch names its
 //!   fixed version. Everything else that might concern the installed version is possible:
-//!   listed on request, never said. A version outside every branch is nothing.
+//!   listed on request, never said. Nothing only where the advisory rules the version out
+//!   (see [`Ranges::verdict`]): a version after a branch's end but before its fix, or between
+//!   the series it names, is possible.
 //! - **When**: each repository's list is read once a day ([`AdvisorySettings::every`]),
 //!   kept in the store between reads and restarts, and shared by every component of that
 //!   repository. A read that cannot happen (the budget kept for release notes, an outage)

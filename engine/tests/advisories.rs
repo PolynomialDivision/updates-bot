@@ -301,12 +301,22 @@ fn the_six_sources_on_chosen_versions() {
         "GHSA-8xfw-gq8x-8mrr",
         "possible: names the package \"@immich/server\"",
     );
-    // @immich/server <= 1.129.0 → v3.0.0: 2.0.0 lies after the range
+    // @immich/server <= 1.129.0 → v3.0.0: 2.0.0 lies after the range, before the fix (U4c:
+    // the advisory does not say, so possible), 3.0.0 has the fix
     case(
         "immich",
         &list,
         &p,
         "2.0.0",
+        "GHSA-hq46-gw2v-q86p",
+        "possible: names the package \"@immich/server\", not this component's: between the \
+         range's end 1.129.0 and its fix 3.0.0",
+    );
+    case(
+        "immich",
+        &list,
+        &p,
+        "3.0.0",
         "GHSA-hq46-gw2v-q86p",
         "nothing",
     );

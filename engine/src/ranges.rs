@@ -33,9 +33,11 @@
 //! branches of all entries are read together ([`Ranges::of`]).
 //!
 //! What a version is then ([`Ranges::verdict`]): inside a branch (affected, with that branch's
-//! fixed version), clearly outside (not affected: past every branch, in a branch's series at or
-//! after its fix, or below explicit lower bounds), or neither (unclear: a version between the
-//! branches the advisory names, or older than all of them). Unclear is never "affected".
+//! fixed version), clearly outside (not affected: past every branch and its fix, in a branch's
+//! series at or after its fix, or below explicit lower bounds), or neither (unclear: a version
+//! between the branches the advisory names, older than all of them, or after a branch's end but
+//! before its fix: `<= 1.129.0` fixed in 3.0.0 says nothing of 2.0.0). Unclear is never
+//! "affected".
 //!
 //! An installed version may be shorter than a bound (`12.4`, a series pointer, against
 //! `12.4.2`): a comparison that depends on the missing part is undecided, never guessed.
@@ -695,34 +697,49 @@ impl Ranges {
                 "{version} lacks a number the advisory's bounds need"
             ));
         }
-        // in a branch's series, outside it: at or after its fix (or before its lower bound)
-        if self
-            .branches
-            .iter()
-            .any(|b| b.fixed.as_ref().is_some_and(|f| version.in_series_of(f)))
-        {
+        // in a branch's series, outside it: at or after its fix, or before its written lower
+        // bound
+        if self.branches.iter().any(|b| {
+            b.fixed.as_ref().is_some_and(|f| {
+                version.in_series_of(f) && (at_or_after(version, f) || below(b, version))
+            })
+        }) {
             return Verdict::NotAffected;
         }
-        // past every branch
+        // past every branch: its upper bound and its fix
         if self.branches.iter().all(|b| {
             b.upper.as_ref().is_some_and(|u| {
                 version
                     .cmp_installed(&u.version)
                     .is_some_and(|o| o.is_gt() || (o.is_eq() && !u.inclusive))
-            })
+            }) && b.fixed.as_ref().is_none_or(|f| at_or_after(version, f))
         }) {
             return Verdict::NotAffected;
         }
         // before every branch, where each lower bound is written
-        if self.branches.iter().all(|b| {
-            b.lower_written
-                && b.lower.as_ref().is_some_and(|l| {
-                    version
-                        .cmp_installed(&l.version)
-                        .is_some_and(|o| o.is_lt() || (o.is_eq() && !l.inclusive))
-                })
-        }) {
+        if self.branches.iter().all(|b| below(b, version)) {
             return Verdict::NotAffected;
+        }
+        // after a branch's end, before its fix (`<= 1.129.0` fixed in 3.0.0, immich): the
+        // advisory does not say whether the versions between were affected (U4c review)
+        for b in &self.branches {
+            let (Some(upper), Some(fixed)) = (&b.upper, &b.fixed) else {
+                continue;
+            };
+            // not comparable with the end: below the branch's lower bound (`contains` said so)
+            let past_end = version
+                .cmp_installed(&upper.version)
+                .is_some_and(|o| o.is_gt() || (o.is_eq() && !upper.inclusive));
+            if !past_end || at_or_after(version, fixed) {
+                continue;
+            }
+            return Verdict::Unclear(match version.cmp_installed(fixed) {
+                Some(_) => format!(
+                    "between the range's end {} and its fix {fixed}",
+                    upper.version
+                ),
+                None => format!("{version} lacks a number the advisory's bounds need"),
+            });
         }
         if self.inferred {
             Verdict::Unclear("in none of the branches the advisory names".into())
@@ -774,6 +791,22 @@ impl Ranges {
             format!("{} branches: {}", parts.len(), parts.join("; "))
         }
     }
+}
+
+/// Whether `version` is at or after `fixed`, whatever numbers it lacks: a tag `12.4` floats
+/// over 12.4.x, every one of which is at or after 12.4.0.
+fn at_or_after(version: &AppVersion, fixed: &AppVersion) -> bool {
+    version.cmp_written(fixed).is_ge()
+}
+
+/// Whether `version` lies before the branch's written lower bound.
+fn below(branch: &Effective, version: &AppVersion) -> bool {
+    branch.lower_written
+        && branch.lower.as_ref().is_some_and(|l| {
+            version
+                .cmp_installed(&l.version)
+                .is_some_and(|o| o.is_lt() || (o.is_eq() && !l.inclusive))
+        })
 }
 
 /// Whether `version` lies in the branch; `None` when that depends on a number it lacks.
@@ -871,6 +904,46 @@ mod tests {
         );
     }
 
+    /// After the range's end and before its fix nothing is said: possible, not nothing (U4c).
+    #[test]
+    fn between_the_end_and_the_fix_is_unclear() {
+        let gap = |range: &str, patched: &str, version: &str| matches!(verdict(range, patched, version), Verdict::Unclear(why) if why.contains("between the range's end"));
+        // immich: `<= 1.129.0` fixed in v3.0.0
+        assert_eq!(verdict("<= 1.129.0", "3.0.0", "1.129.0"), affected("3.0.0"));
+        assert!(gap("<= 1.129.0", "3.0.0", "1.130.0"));
+        assert!(gap("<= 1.129.0", "3.0.0", "2.7.5"));
+        assert_eq!(
+            verdict("<= 1.129.0", "3.0.0", "3.0.0"),
+            Verdict::NotAffected
+        );
+        assert_eq!(
+            verdict("<= 1.129.0", "3.0.0", "3.4.2"),
+            Verdict::NotAffected
+        );
+        // an interval: below its lower bound stays nothing
+        let range = ">= 1.0.0, <= 1.4.0";
+        assert_eq!(verdict(range, "2.0.0", "0.9.0"), Verdict::NotAffected);
+        assert!(gap(range, "2.0.0", "1.5.0"));
+        assert_eq!(verdict(range, "2.0.0", "2.0.0"), Verdict::NotAffected);
+        // in the fix's series too
+        assert!(gap(">= 1.2.0, <= 1.2.3", "1.2.5", "1.2.4"));
+        assert_eq!(
+            verdict(">= 1.2.0, <= 1.2.3", "1.2.5", "1.2.5"),
+            Verdict::NotAffected
+        );
+        // `< U` fixed in U has no gap
+        assert_eq!(
+            verdict("< 1.37.0", "1.37.0", "1.37.0"),
+            Verdict::NotAffected
+        );
+        // a version too short to say, unless every version it may be is past the fix
+        assert!(matches!(
+            verdict("<= 2.7.5", "3.0.1", "3"),
+            Verdict::Unclear(why) if why.contains("lacks a number")
+        ));
+        assert_eq!(verdict("<= 2.7.5", "3.0.0", "3"), Verdict::NotAffected);
+    }
+
     #[test]
     fn branches_of_upper_bounds_hold_their_series() {
         let (range, patched) = ("< 19.0.13, < 20.0.11, < 21.0.3", "19.0.13, 20.0.11, 21.0.3");
@@ -888,6 +961,19 @@ mod tests {
             verdict("< 1.2.9, < 1.4.5", "1.2.9, 1.4.5", "1.3.0"),
             Verdict::Unclear(_)
         ));
+        // below the highest fix, in none of the series named (27.0 against 26.0 and 27.1)
+        assert!(matches!(
+            verdict("< 26.0.13, < 27.1.8", "26.0.13, 27.1.8", "27.0.5"),
+            Verdict::Unclear(_)
+        ));
+        assert_eq!(
+            verdict("< 26.0.13, < 27.1.8", "26.0.13, 27.1.8", "27.1.8"),
+            Verdict::NotAffected
+        );
+        assert_eq!(
+            verdict("< 26.0.13, < 27.1.8", "26.0.13, 27.1.8", "27.2.0"),
+            Verdict::NotAffected
+        );
         // the order of the text does not matter
         assert_eq!(
             verdict("< 21.0.3, < 19.0.13", "19.0.13, 21.0.3", "19.0.1"),
