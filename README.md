@@ -81,12 +81,39 @@ unavailable); a device missing from a successful answer is away, kept 30 days. A
 when the device reports another version. Devices of the same name and version share a line.
 A stack file `host.json` is skipped: the name belongs to these components.
 
+## Security advisories
+
+The published repository advisories on GitHub of each component's source (the image's
+`org.opencontainers.image.source` label, a rule's `source_repository`, or a rule's
+`advisories = "<owner>/<name>"` for a repository of many products, with `advisory_package`
+naming the product), read once a day per repository (`[advisories] every`). A device is
+asked only when a rule names its repository; a build that follows a branch is not asked.
+
+A finding is **confirmed** only when every entry of the advisory for the component's
+package reads in a small strict grammar (see `engine/src/ranges.rs`: comparisons, comma
+lists, Nextcloud's branches), the installed version is inside a branch and a fixed version
+is named. It is urgent when an image with the fix is out and the advisory states a severity
+of `urgent_from` (default high) or above; otherwise it waits for the weekly report under
+Security. Everything else that might concern a component (a range not read, another
+package of the repository, a version that is no plain version, no fixed version) is
+**possible**: listed in `!updates security` with the reason, counted in reports, never sent.
+A withdrawn advisory ends its finding. A list that could not be read (an error, or fewer
+than `reserve` GitHub requests left in the hour) is "not read" in `!updates status`, a
+gauge and a footer line, never "none"; what was found stays.
+
+A rule's `security_notes` (a regex over the release notes, one line at a time) marks an
+update "security fixes"; that is no finding.
+
+`engine/tests/fixtures/advisories/ranges.txt` lists every range text of six recorded
+repositories with what the parser reads.
+
 ## Commands
 
 | Command | Who | What |
 |---------|-----|------|
 | `!updates [name]` | room members | what is open, in full; with a name: one component |
-| `!updates status` | room members | rounds, sources, what could not be checked, stale inventory |
+| `!updates status` | room members | rounds, sources, what could not be checked, advisories not read, stale inventory |
+| `!updates security` | room members | security advisories: confirmed, possible (with why), not read or not compared |
 | `!updates ignored` | room members | what is snoozed or ignored |
 | `!updates check [name]` | admins | a round now (one at a time) |
 | `!updates snooze <name> <duration>` | admins | not in reports until then (`7d`, `4w`) |
@@ -96,7 +123,8 @@ A stack file `host.json` is skipped: the name belongs to these components.
 A name is a component key (`stack/service`), an image, its last segment, a group, a
 stack or a device's name (blanks allowed: `!updates snooze UniFi U6 Lite 4w`); a change
 must name exactly one release. Ignoring a device's flag (it has no version) covers the
-flag until `resume`. An urgent finding breaks through a snooze
+flag while the device reports the version it had then. `ignore <name> all` leaves the
+component's advisories out of `!updates security` too. An urgent finding breaks through a snooze
 or a version ignore. An admin's 🔕 on an urgent message means "seen, no more reminders"
 (read again after the bot was away); `resume` takes it back, and a 🔕 given before the
 resume does not count again. Decisions are kept in the engine database and show in
@@ -107,7 +135,8 @@ resume does not count again. Decisions are kept in the engine database and show 
 Through the status file (`mxbot_common::status`): `components{state}`,
 `open_findings{level}`, `oldest_open_finding_age_seconds`,
 `last_complete_round_timestamp_seconds`, `source_up{host}`, `source_failed_checks{host}`,
-`stale_stacks`, and `component{stack,component,installed,available,level}` for a table.
+`stale_stacks`, `advisories_unread_components`, `possible_advisories`, and
+`component{stack,component,installed,available,level}` for a table.
 
 ## Running
 

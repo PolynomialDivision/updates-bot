@@ -104,5 +104,10 @@ down the bot reports itself unavailable and says nothing.
 tags, a registry that refuses anonymous reads, a tag list over the page limit). A rule or a
 `[[registries]]` login fixes most.
 
+**"Advisories … not read since" in `!updates status`:** GitHub's anonymous limit (60 an
+hour, shared with release notes and branches) was too low for every repository; the rest
+are read in later rounds (each list once a day). A `github_token` without scopes in
+`[check]` lifts it to 5,000. Findings stay meanwhile.
+
 **"Inventory stale" in `!updates status`:** a stack's file could not be read; the last good
 one is used until it can.
