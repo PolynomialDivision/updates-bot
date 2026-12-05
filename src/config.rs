@@ -239,6 +239,18 @@ mod tests {
         assert_eq!(config.updates.interval, Duration::from_secs(6 * 3600));
         assert_eq!(config.updates.report_day, Weekday::Mon);
         assert_eq!(config.updates.urgent_hours.1, TimeOfDay::new(22, 0));
+        assert_eq!(config.advisories.every, 86_400);
+        let (_, rules) = config.engine().unwrap();
+        assert_eq!(
+            rules
+                .resolve("docker.io/library/nextcloud")
+                .advisory_packages,
+            ["nextcloud:Server"]
+        );
+        assert!(rules
+            .resolve("codeberg.org/forgejo/forgejo")
+            .security_notes
+            .is_some());
     }
 
     #[test]
@@ -266,6 +278,12 @@ mod tests {
                 "platform = \"linux/amd64\"",
                 "platfrom = \"linux/amd64\"",
                 "platfrom",
+            ),
+            ("every = \"1d\"", "every = \"1 day\"", "whole hours or days"),
+            (
+                "urgent_from = \"high\"",
+                "urgent_from = \"severe\"",
+                "unknown variant",
             ),
         ] {
             assert!(text.contains(from), "the example has {from}");

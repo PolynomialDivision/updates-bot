@@ -43,6 +43,24 @@ platform = "linux/amd64"
 # followed branches. Optional.
 # github_token = "github_pat_..."
 
+# Security advisories (U4b): the published repository advisories of each component's source on
+# GitHub (the image's org.opencontainers.image.source label, or a rule's source_repository).
+# Confirmed only when the advisory's ranges read unambiguously, the installed version is inside
+# one and a fixed version is named; everything else that might concern a component is listed
+# in `!updates security` and counted, never sent. Optional.
+[advisories]
+# enabled = true
+# How often one repository's list is read again (whole hours or days, 1h to 30d): anonymous
+# GitHub allows 60 requests an hour, and a "not modified" answer counts too.
+every = "1d"
+# A confirmed advisory whose fixed image is out is said at once from this severity on (low,
+# moderate, high, critical); below it, and while no fixed image exists, in the weekly report.
+# An advisory that states no severity is never urgent.
+urgent_from = "high"
+# GitHub requests left in the hour that advisories leave alone: release notes and followed
+# branches come first. Lists not read for it are "not read" in `!updates status`, not "none".
+# reserve = 20
+
 # Logins for registries that refuse anonymous reads, or to raise their limits. Optional.
 # [[registries]]
 # host = "registry-1.docker.io"
@@ -70,6 +88,15 @@ lookup_name = "ghcr.io/linuxserver/{path}"
 match = ["example/**"]
 follow = "commit"
 repository = "https://github.com/example/{path}"
+
+[[rules]]  # a repository of many products: its advisories for this one only
+match = ["docker.io/library/nextcloud", "lscr.io/linuxserver/nextcloud"]
+advisories = "nextcloud/security-advisories"   # <owner>/<name> on GitHub, or "none": not at all
+advisory_package = ["nextcloud:Server"]        # package names, `ecosystem:name` to be exact
+
+[[rules]]  # release notes that name security fixes (a regex, one line at a time)
+match = ["codeberg.org/forgejo/forgejo"]
+security_notes = '^- Security bug fixes'
 
 # Devices and operating systems (contract 3): in no software directory, updated by hand, shown
 # under "By hand". The installed version comes from a named query at the Prometheus proxy (only
@@ -118,4 +145,5 @@ installed = "1.2.3"               # change it here after updating the appliance
 latest = "github-tags:example/appliance"
 
 # `versioning`, `allowed_versions`, `series`, `stepwise` and `notes` work as in [[rules]];
-# [[rules]] match an observed component by its id too (match = ["host/unifi/**"]).
+# [[rules]] match an observed component by its id too (match = ["host/unifi/**"]). A device's
+# advisories are read only when a rule names their repository (advisories = "<owner>/<name>").

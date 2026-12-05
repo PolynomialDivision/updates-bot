@@ -115,7 +115,7 @@ fn hours_or_days<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i64, D::Error
         .filter(|s| (3600..=30 * 86_400).contains(s));
     seconds.ok_or_else(|| {
         serde::de::Error::custom(format!(
-            "{text:?}: expected whole hours or days from 1h to 30d (\"1d\")"
+            "every {text:?}: expected whole hours or days from 1h to 30d (\"1d\")"
         ))
     })
 }

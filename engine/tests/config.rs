@@ -239,3 +239,83 @@ fn secrets_stay_out_of_debug_output_and_errors() {
         assert!(error.starts_with("line "), "{error}");
     }
 }
+
+#[test]
+fn advisory_settings_and_rule_fields() {
+    use updates_engine::{config::AdvisorySource, store::Severity};
+    let text = r#"
+[advisories]
+every = "12h"
+urgent_from = "critical"
+reserve = 10
+
+[[rules]]
+match = ["docker.io/library/nextcloud"]
+advisories = "nextcloud/security-advisories"
+advisory_package = ["nextcloud:Server", "Nextcloud Server"]
+
+[[rules]]
+match = ["codeberg.org/forgejo/forgejo"]
+security_notes = '^- Security bug fixes'
+
+[[rules]]
+match = ["ghcr.io/example/quiet"]
+advisories = "none"
+"#;
+    let (config, rules) = EngineConfig::from_toml(text).unwrap();
+    assert_eq!(config.advisories.every, 12 * 3600);
+    assert_eq!(config.advisories.urgent_from, Severity::Critical);
+    assert_eq!(config.advisories.reserve, 10);
+    assert!(config.advisories.enabled);
+    let nextcloud = rules.resolve("docker.io/library/nextcloud");
+    assert!(matches!(
+        &nextcloud.advisories,
+        Some(AdvisorySource::Repository(r)) if r.owner == "nextcloud" && r.name == "security-advisories"
+    ));
+    assert_eq!(
+        nextcloud.advisory_packages,
+        ["nextcloud:Server", "Nextcloud Server"]
+    );
+    let forgejo = rules.resolve("codeberg.org/forgejo/forgejo");
+    assert!(forgejo
+        .security_notes
+        .unwrap()
+        .is_match("## Notes\n- Security bug fixes\n"));
+    assert!(matches!(
+        rules.resolve("ghcr.io/example/quiet").advisories,
+        Some(AdvisorySource::Off)
+    ));
+    // the defaults
+    let (config, _) = EngineConfig::from_toml("").unwrap();
+    assert_eq!(config.advisories.every, 86_400);
+    assert_eq!(config.advisories.urgent_from, Severity::High);
+    assert_eq!(config.advisories.reserve, 20);
+
+    let all = errors(
+        r#"
+[advisories]
+urgent_from = "unknown"
+reserve = -1
+
+[[rules]]
+match = ["x"]
+advisories = "https://github.com/a/b"
+advisory_package = []
+security_notes = "("
+"#,
+    );
+    assert_eq!(all.len(), 5, "{all:?}");
+    for says in [
+        "urgent_from",
+        "reserve",
+        "expected <owner>/<name> on GitHub, or none",
+        "advisory_package is empty",
+        "security_notes",
+    ] {
+        assert!(all.iter().any(|e| e.contains(says)), "{says}: {all:?}");
+    }
+    for every in ["30m", "31d", "1w", "day"] {
+        let error = one_error(&format!("[advisories]\nevery = \"{every}\"\n"));
+        assert!(error.contains("every"), "{every}: {error}");
+    }
+}
