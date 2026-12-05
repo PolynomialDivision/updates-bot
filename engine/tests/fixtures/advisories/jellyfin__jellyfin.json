@@ -1,0 +1,485 @@
+[
+ {
+  "ghsa_id": "GHSA-cf3c-8m59-2vhx",
+  "cve_id": null,
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-cf3c-8m59-2vhx",
+  "summary": "Memory exhaustion and SSRF via external references in user-supplied SVG images",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-09-22T01:21:31Z",
+  "updated_at": "2026-09-22T01:21:32Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "< 12.0",
+    "patched_versions": "12.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-6828-c7cx-hvqm",
+  "cve_id": null,
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-6828-c7cx-hvqm",
+  "summary": " Path traversal in the virtual-folder management endpoints allows deletion and relocation of arbitrary directories",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-09-22T01:21:43Z",
+  "updated_at": "2026-09-22T01:21:44Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "< 12.0",
+    "patched_versions": "12.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-4vx8-xhc9-qg6x",
+  "cve_id": null,
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-4vx8-xhc9-qg6x",
+  "summary": " Broken access control in session remote-control API",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-09-22T01:21:53Z",
+  "updated_at": "2026-09-22T01:21:54Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<= 12.0-RC5",
+    "patched_versions": "12.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-wwwm-px48-fpvq",
+  "cve_id": "CVE-2026-48793",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-wwwm-px48-fpvq",
+  "summary": "Potential FFmpeg argument injection via unescaped subtitle file path",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-06-10T04:21:52Z",
+  "updated_at": "2026-06-10T04:21:53Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "jellyfin"
+    },
+    "vulnerable_version_range": "<10.11.10",
+    "patched_versions": "10.11.10"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-jg92-mrxq-vv75",
+  "cve_id": "CVE-2026-49247",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-jg92-mrxq-vv75",
+  "summary": "Potential Authenticated path traversal in /ClientLog/Document",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-06-10T04:22:23Z",
+  "updated_at": "2026-06-10T04:22:23Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "< 10.11.10, > 10.9.0",
+    "patched_versions": "10.11.10"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-f47c-m7gr-q92j",
+  "cve_id": "CVE-2026-49246",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-f47c-m7gr-q92j",
+  "summary": "Potential MKV attachment filename path traversal to RCE",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-06-10T04:23:15Z",
+  "updated_at": "2026-06-10T04:23:15Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "< 10.11.10",
+    "patched_versions": "10.11.10"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-fv79-gmhx-xh2v",
+  "cve_id": "CVE-2026-49220",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-fv79-gmhx-xh2v",
+  "summary": "Potential XSS in user management",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-06-10T04:24:49Z",
+  "updated_at": "2026-06-10T04:24:49Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<10.11.8",
+    "patched_versions": "10.11.9"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-9x85-gx46-6522",
+  "cve_id": null,
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-9x85-gx46-6522",
+  "summary": "Potential IDOR in playlist management",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-09-22T01:22:05Z",
+  "updated_at": "2026-09-22T01:22:05Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<12.0",
+    "patched_versions": "12.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-hw73-62vp-9gxf",
+  "cve_id": null,
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-hw73-62vp-9gxf",
+  "summary": "Potential path transversal exposure in HlsSegmentController.cs",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-09-22T01:23:19Z",
+  "updated_at": "2026-09-22T01:23:19Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "< 12.0",
+    "patched_versions": "12.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-c39p-cgf8-866g",
+  "cve_id": null,
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-c39p-cgf8-866g",
+  "summary": "Potential path transversal exposure in PluginsController.cs",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-09-22T01:22:38Z",
+  "updated_at": "2026-09-22T01:22:38Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "< 12.0",
+    "patched_versions": "12.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-jh22-fw8w-2v9x",
+  "cve_id": "CVE-2026-35033",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-jh22-fw8w-2v9x",
+  "summary": "Potential SSRF + Arbitrary file read via stream argument injection",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-04-14T21:13:59Z",
+  "updated_at": "2026-04-15T02:07:22Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<10.11.7",
+    "patched_versions": "10.11.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-v2jv-54xj-h76w",
+  "cve_id": "CVE-2026-35034",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-v2jv-54xj-h76w",
+  "summary": "Potential Application DoS from excessively large SyncPlay group names",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-04-14T21:13:53Z",
+  "updated_at": "2026-04-14T23:11:14Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<10.11.7",
+    "patched_versions": "10.11.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-8fw7-f233-ffr8",
+  "cve_id": "CVE-2026-35032",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-8fw7-f233-ffr8",
+  "summary": "Potential SSRF + Arbitrary file read via LiveTV M3U tuner ",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-04-14T21:13:49Z",
+  "updated_at": "2026-04-15T02:07:57Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<10.11.7",
+    "patched_versions": "10.11.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-j2hf-x4q5-47j3",
+  "cve_id": "CVE-2026-35031",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-j2hf-x4q5-47j3",
+  "summary": "Potential RCE via subtitle upload path traversal + .strm chain",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-04-14T21:13:43Z",
+  "updated_at": "2026-04-14T21:13:44Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<10.11.7",
+    "patched_versions": "10.11.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rrr6-mvwg-9pg9",
+  "cve_id": null,
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-rrr6-mvwg-9pg9",
+  "summary": "Resource Exhaustion DoS via Branding Endpoint",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-03-29T22:30:32Z",
+  "updated_at": "2026-03-29T22:30:33Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<=10.10.7",
+    "patched_versions": "10.11.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-qcmf-gmhm-rfv9",
+  "cve_id": "CVE-2025-32012",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-qcmf-gmhm-rfv9",
+  "summary": "IP Spoofing leading to potential DoS",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2025-04-13T14:20:30Z",
+  "updated_at": "2025-04-13T14:20:30Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": ">= 10.9.0, <=10.10.6",
+    "patched_versions": "10.10.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-2c3c-r7gp-q32m",
+  "cve_id": "CVE-2025-31499",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-2c3c-r7gp-q32m",
+  "summary": "FFmpeg Argument Injection",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2025-04-13T14:20:28Z",
+  "updated_at": "2025-04-13T14:20:28Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<=10.10.6",
+    "patched_versions": "10.10.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-vcmh-9wx9-rfqh",
+  "cve_id": "CVE-2024-43801",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-vcmh-9wx9-rfqh",
+  "summary": "Privilege escalation to admin from a low-privileged user via SVG upload",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2024-09-02T05:02:43Z",
+  "updated_at": "2024-09-02T05:02:43Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Jellyfin"
+    },
+    "vulnerable_version_range": ">=10.8.0",
+    "patched_versions": ">=10.9.10"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rr9h-w522-cvmr",
+  "cve_id": "CVE-2023-48702",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-rr9h-w522-cvmr",
+  "summary": "Possible Remote Code Execution via custom FFmpeg binary",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2023-12-06T05:26:37Z",
+  "updated_at": "2023-12-06T05:26:37Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<=10.8.12",
+    "patched_versions": "10.8.13"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-866x-wj5j-2vf4",
+  "cve_id": "CVE-2023-49096",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-866x-wj5j-2vf4",
+  "summary": "Argument Injection in FFmpeg codec parameters",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2023-12-06T05:26:30Z",
+  "updated_at": "2023-12-06T05:26:30Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Jellyfin"
+    },
+    "vulnerable_version_range": "<=10.8.12",
+    "patched_versions": "10.8.13"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-9p5f-5x8v-x65m",
+  "cve_id": "CVE-2023-30626",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-9p5f-5x8v-x65m",
+  "summary": "Directory traversal + file write causing arbitrary code execution",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2023-04-23T15:35:04Z",
+  "updated_at": "2023-05-09T04:59:53Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Jellyfin"
+    },
+    "vulnerable_version_range": ">=10.8.0",
+    "patched_versions": "10.8.10"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rgjw-4fwc-9v96",
+  "cve_id": "CVE-2021-29490",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-rgjw-4fwc-9v96",
+  "summary": "Unauthenticated GET requests through Remote Image endpoints",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2021-05-05T00:57:46Z",
+  "updated_at": "2021-05-05T13:26:23Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Jellyfin"
+    },
+    "vulnerable_version_range": "<10.7.2",
+    "patched_versions": "10.7.3"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-wg4c-c9g9-rxhx",
+  "cve_id": "CVE-2021-21402",
+  "html_url": "https://github.com/jellyfin/jellyfin/security/advisories/GHSA-wg4c-c9g9-rxhx",
+  "summary": "Unauthenticated Arbitrary File Access",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2021-03-21T23:13:37Z",
+  "updated_at": "2021-05-28T10:44:31Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Jellyfin"
+    },
+    "vulnerable_version_range": "<=10.7.0",
+    "patched_versions": "10.7.1"
+   }
+  ]
+ }
+]

@@ -8,11 +8,14 @@
 //!   (contract 3).
 //! - [`config`]: the rules (contract 2) and the engine's settings.
 //! - [`versions`]: Renovate's docker and regex versioning, and the candidates of a component.
+//! - [`ranges`]: the version ranges of security advisories, read strictly.
 //! - [`http`], [`registry`], [`sources`]: the network, each source behind one call.
 //! - [`store`]: findings and what never changes (manifests by digest).
+//! - [`advisories`]: security advisories of GitHub repositories, read daily.
 //! - [`check`]: a round over every component, and the state between rounds.
 //! - [`testing`]: recorded answers for tests (the engine's and the bot's).
 
+pub mod advisories;
 pub mod check;
 pub mod clock;
 pub mod config;
@@ -20,6 +23,7 @@ pub mod http;
 pub mod inventory;
 pub mod lookup;
 pub mod observed;
+pub mod ranges;
 pub mod registry;
 pub mod sources;
 pub mod store;

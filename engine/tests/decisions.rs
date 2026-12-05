@@ -7,16 +7,12 @@ mod common;
 use std::{collections::HashMap, sync::Arc};
 
 use common::*;
-use futures_util::future::BoxFuture;
 use serde_json::json;
 use tokio_util::sync::CancellationToken;
 use updates_engine::{
-    check::{Advisories, Status},
+    check::Status,
     http::{Method, Route},
-    inventory::Component,
-    store::{Advisory, Decided, Detail, NewDecision, Offer, Severity, Slot},
-    versions::Change,
-    LookupError,
+    store::{Decided, NewDecision, Severity, Slot},
 };
 
 const HOST: &str = "registry.example";
@@ -40,44 +36,10 @@ fn app(tag: &str, digest: &str) -> serde_json::Value {
 
 /// An advisory for every version below `fixed`, fixed in `fixed`, installable when the
 /// check offered that tag.
-struct Fixed {
-    fixed: &'static str,
-    severity: Severity,
-}
-
-impl Advisories for Fixed {
-    fn check<'a>(
-        &'a self,
-        component: &'a Component,
-        offers: &'a [Offer],
-    ) -> BoxFuture<'a, Result<Vec<Offer>, LookupError>> {
-        Box::pin(async move {
-            if component.version() >= self.fixed {
-                return Ok(Vec::new());
-            }
-            Ok(vec![Offer {
-                slot: Slot::Security,
-                change: Change::Patch,
-                target: "GHSA-test-0001".into(),
-                digest: None,
-                detail: Detail {
-                    advisory: Some(Advisory {
-                        severity: self.severity,
-                        url: Some(
-                            "https://github.com/example/app/security/advisories/GHSA-test-0001"
-                                .into(),
-                        ),
-                        fixed: Some(self.fixed.into()),
-                        installable: offers
-                            .iter()
-                            .find(|o| o.target == self.fixed)
-                            .map(|o| o.target.clone()),
-                    }),
-                    ..Detail::default()
-                },
-            }])
-        })
-    }
+fn fixed_in(fixed: &str, severity: Severity) -> ListedAdvisories {
+    let source = ListedAdvisories::new();
+    source.add("org/app", fixed, severity);
+    source
 }
 
 fn decide(h: &Harness, what: Decided) {
@@ -98,10 +60,7 @@ async fn an_advisory_is_a_security_finding_that_ends_when_the_fix_is_installed()
     h.stack("web", app("1.0", &pushed["1.0"].index));
     let engine = h
         .engine(Arc::new(answers.recorded()))
-        .with_advisories(Arc::new(Fixed {
-            fixed: "1.1",
-            severity: Severity::High,
-        }));
+        .with_advisories(Arc::new(fixed_in("1.1", Severity::High)));
     let report = engine
         .round(&h.software(), &CancellationToken::new())
         .await
@@ -136,10 +95,7 @@ async fn below_the_threshold_or_without_an_image_a_security_finding_is_not_urgen
         h.stack("web", app("1.0", &pushed["1.0"].index));
         let engine = h
             .engine(Arc::new(answers.recorded()))
-            .with_advisories(Arc::new(Fixed {
-                fixed: "1.1",
-                severity,
-            }));
+            .with_advisories(Arc::new(fixed_in("1.1", severity)));
         let report = engine
             .round(&h.software(), &CancellationToken::new())
             .await
@@ -161,10 +117,7 @@ async fn decisions_hide_findings_and_an_urgent_one_breaks_through_a_snooze() {
     h.stack("web", app("1.0", &pushed["1.0"].index));
     let engine = h
         .engine(Arc::new(answers.recorded()))
-        .with_advisories(Arc::new(Fixed {
-            fixed: "1.1",
-            severity: Severity::Critical,
-        }));
+        .with_advisories(Arc::new(fixed_in("1.1", Severity::Critical)));
     engine
         .round(&h.software(), &CancellationToken::new())
         .await

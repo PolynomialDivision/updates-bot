@@ -126,6 +126,20 @@ impl Scheme {
         }
     }
 
+    /// The application's version in a tag, for security advisories: the numbers the tag
+    /// writes, without a packaging build (`35.0.3-ls5` → 35.0.3 under the linuxserver regex,
+    /// `v3.4.2` → 3.4.2, `19.0-alpine` → 19.0). None for an unstable tag, and for a regex
+    /// whose major, minor and patch are not all there in order (a missing group is not 0
+    /// here: it would claim a version nobody wrote).
+    pub fn app_version(&self, tag: &str) -> Option<Vec<u64>> {
+        match self {
+            Scheme::Docker => parse_docker(tag)
+                .filter(Version::is_stable)
+                .map(|v| v.release),
+            Scheme::Regex(regex) => regex.app_version(tag),
+        }
+    }
+
     /// The order of two versions of this scheme.
     pub fn compare(&self, a: &Version, b: &Version) -> Ordering {
         match self {
@@ -156,6 +170,29 @@ impl Scheme {
 }
 
 impl RegexScheme {
+    fn app_version(&self, tag: &str) -> Option<Vec<u64>> {
+        let captures = self.pattern.captures(tag.as_bytes())?;
+        if captures
+            .name("prerelease")
+            .is_some_and(|m| !m.as_bytes().is_empty())
+        {
+            return None;
+        }
+        let mut numbers = Vec::new();
+        for name in ["major", "minor", "patch"] {
+            let Some(m) = captures.name(name).filter(|m| !m.as_bytes().is_empty()) else {
+                break;
+            };
+            numbers.push(std::str::from_utf8(m.as_bytes()).ok()?.parse().ok()?);
+        }
+        // a later group after a missing one (minor without major): not a version
+        let present = ["major", "minor", "patch"]
+            .iter()
+            .filter(|n| captures.name(n).is_some_and(|m| !m.as_bytes().is_empty()))
+            .count();
+        (!numbers.is_empty() && present == numbers.len()).then_some(numbers)
+    }
+
     fn parse(&self, tag: &str) -> Option<Version> {
         let captures = self.pattern.captures(tag.as_bytes())?;
         let text = |name: &str| {

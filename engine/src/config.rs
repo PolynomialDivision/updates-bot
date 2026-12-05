@@ -50,6 +50,74 @@ pub struct EngineConfig {
     /// Devices and operating systems (contract 3).
     #[serde(default)]
     pub observed: Vec<crate::observed::ObservedConfig>,
+    /// Security advisories (U4b).
+    #[serde(default)]
+    pub advisories: AdvisorySettings,
+}
+
+/// `[advisories]`: the published security advisories of each component's source repository
+/// on GitHub.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct AdvisorySettings {
+    /// Read advisories at all.
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// How often one repository's list is read again (`1d`): anonymous GitHub allows 60
+    /// requests an hour, and a "not modified" counts too.
+    #[serde(default = "default_every", deserialize_with = "hours_or_days")]
+    pub every: i64,
+    /// A confirmed advisory whose fix can be installed is said at once from this severity
+    /// on (`low`, `moderate`, `high`, `critical`); below it, in the weekly report.
+    #[serde(default = "default_urgent_from")]
+    pub urgent_from: crate::store::Severity,
+    /// GitHub requests left in the hour that advisories never use: release notes and
+    /// followed branches come first.
+    #[serde(default = "default_reserve")]
+    pub reserve: i64,
+}
+
+impl Default for AdvisorySettings {
+    fn default() -> Self {
+        AdvisorySettings {
+            enabled: true,
+            every: default_every(),
+            urgent_from: default_urgent_from(),
+            reserve: default_reserve(),
+        }
+    }
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_every() -> i64 {
+    86_400
+}
+
+fn default_urgent_from() -> crate::store::Severity {
+    crate::store::Severity::High
+}
+
+fn default_reserve() -> i64 {
+    20
+}
+
+/// `12h`, `1d`, `7d`: whole hours or days.
+fn hours_or_days<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+    let text = String::deserialize(d)?;
+    let seconds = text
+        .strip_suffix('h')
+        .map(|n| (n, 3600))
+        .or_else(|| text.strip_suffix('d').map(|n| (n, 86_400)))
+        .and_then(|(n, unit)| n.parse::<i64>().ok().map(|n| n * unit))
+        .filter(|s| (3600..=30 * 86_400).contains(s));
+    seconds.ok_or_else(|| {
+        serde::de::Error::custom(format!(
+            "{text:?}: expected whole hours or days from 1h to 30d (\"1d\")"
+        ))
+    })
 }
 
 /// `[check]`
@@ -127,6 +195,40 @@ pub struct RuleConfig {
     pub source_repository: Option<String>,
     /// One sentence for the report.
     pub notes: Option<String>,
+    /// Where the security advisories are read instead of the source repository
+    /// (`<owner>/<name>` on GitHub), or `none`: not at all.
+    pub advisories: Option<String>,
+    /// The packages of the advisories that mean this component (`Server`,
+    /// `nextcloud:Server` with the ecosystem): for a repository of many products. Without
+    /// it, a package named like the repository, or none, is the component.
+    pub advisory_package: Option<OneOrMore>,
+    /// A regex over a release's notes: a match marks its update "security fixes".
+    pub security_notes: Option<String>,
+}
+
+/// A string or a list of them.
+#[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum OneOrMore {
+    One(String),
+    More(Vec<String>),
+}
+
+impl OneOrMore {
+    pub fn items(&self) -> Vec<String> {
+        match self {
+            OneOrMore::One(one) => vec![one.clone()],
+            OneOrMore::More(more) => more.clone(),
+        }
+    }
+}
+
+/// Where a component's advisories come from, as the rules say.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AdvisorySource {
+    /// Not at all (`advisories = "none"`).
+    Off,
+    Repository(GitHubRepo),
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
@@ -203,6 +305,11 @@ pub struct Effective {
     pub group: Option<String>,
     pub source_repository: Option<String>,
     pub notes: Option<String>,
+    /// `advisories`: none means the source repository's, for a component that is no device.
+    pub advisories: Option<AdvisorySource>,
+    /// `advisory_package`, as written (empty: the repository's own package).
+    pub advisory_packages: Vec<String>,
+    pub security_notes: Option<Regex>,
 }
 
 /// The compiled rules.
@@ -217,6 +324,7 @@ struct Compiled {
     spec: RuleConfig,
     scheme: Option<Scheme>,
     allowed: Option<AllowedVersions>,
+    security_notes: Option<Regex>,
 }
 
 #[derive(Debug, Clone)]
@@ -380,11 +488,45 @@ impl Rules {
                     ));
                 }
             }
+            if let Some(advisories) = &spec.advisories {
+                if advisories != "none"
+                    && GitHubRepo::parse(&format!("https://github.com/{advisories}")).is_none()
+                {
+                    fail(format!(
+                        "advisories {advisories:?}: expected <owner>/<name> on GitHub, or none"
+                    ));
+                }
+            }
+            if let Some(packages) = &spec.advisory_package {
+                let items = packages.items();
+                if items.is_empty() {
+                    fail("advisory_package is empty".into());
+                }
+                for item in items {
+                    if item.trim().is_empty() || item.len() > 200 {
+                        fail(format!("advisory_package {item:?}: a package name"));
+                    }
+                }
+            }
+            let security_notes = match spec.security_notes.as_deref().map(|p| {
+                regex::RegexBuilder::new(p)
+                    .multi_line(true)
+                    .size_limit(1 << 20)
+                    .build()
+            }) {
+                Some(Ok(regex)) => Some(regex),
+                Some(Err(e)) => {
+                    fail(format!("security_notes: {e}"));
+                    None
+                }
+                None => None,
+            };
             compiled.push(Compiled {
                 patterns,
                 spec: spec.clone(),
                 scheme,
                 allowed,
+                security_notes,
             });
         }
         if errors.is_empty() {
@@ -407,6 +549,9 @@ impl Rules {
             group: None,
             source_repository: None,
             notes: None,
+            advisories: None,
+            advisory_packages: Vec::new(),
+            security_notes: None,
         };
         let mut follow = None;
         let mut repository = None;
@@ -464,6 +609,22 @@ impl Rules {
             }
             if let Some(notes) = &spec.notes {
                 effective.notes = Some(notes.clone());
+            }
+            if let Some(advisories) = &spec.advisories {
+                effective.advisories = Some(if advisories == "none" {
+                    AdvisorySource::Off
+                } else {
+                    match GitHubRepo::parse(&format!("https://github.com/{advisories}")) {
+                        Some(repo) => AdvisorySource::Repository(repo),
+                        None => AdvisorySource::Off,
+                    }
+                });
+            }
+            if let Some(packages) = &spec.advisory_package {
+                effective.advisory_packages = packages.items();
+            }
+            if let Some(regex) = &rule.security_notes {
+                effective.security_notes = Some(regex.clone());
             }
         }
         if follow == Some(FollowKind::Commit) {
@@ -564,6 +725,14 @@ impl EngineConfig {
                 "check.platform {:?}: expected os/architecture (linux/amd64)",
                 config.check.platform
             )));
+        }
+        if config.advisories.urgent_from == crate::store::Severity::Unknown {
+            errors.push(ConfigError(
+                "advisories.urgent_from: low, moderate, high or critical".into(),
+            ));
+        }
+        if config.advisories.reserve < 0 {
+            errors.push(ConfigError("advisories.reserve: 0 or more".into()));
         }
         if config.check.parallel == 0 || config.check.parallel > 32 {
             errors.push(ConfigError(format!(

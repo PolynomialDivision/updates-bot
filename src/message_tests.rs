@@ -36,6 +36,7 @@ fn component(id: &str, name: &str, installed: &str) -> ComponentReport {
         group: None,
         notes: None,
         checked_at: Some(T0),
+        advisories: None,
     }
 }
 
@@ -106,6 +107,8 @@ fn house() -> Snapshot {
                             ),
                             fixed: Some("2026.8.9".into()),
                             installable: Some("2026.8.9".into()),
+                            urgent: true,
+                            summary: None,
                         }),
                         ..Detail::default()
                     },

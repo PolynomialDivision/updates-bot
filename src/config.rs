@@ -14,7 +14,7 @@ use mxbot_common::{
 };
 use serde::Deserialize;
 use updates_engine::{
-    config::{CheckConfig, EngineConfig, RegistryLogin, RuleConfig, Rules},
+    config::{AdvisorySettings, CheckConfig, EngineConfig, RegistryLogin, RuleConfig, Rules},
     observed::{ObservedConfig, PrometheusConfig},
 };
 
@@ -35,6 +35,8 @@ pub struct Config {
     pub prometheus: Option<PrometheusConfig>,
     #[serde(default)]
     pub observed: Vec<ObservedConfig>,
+    #[serde(default)]
+    pub advisories: AdvisorySettings,
 }
 
 /// `[updates]`
@@ -191,6 +193,7 @@ impl Config {
             registries: self.registries.clone(),
             prometheus: self.prometheus.clone(),
             observed: self.observed.clone(),
+            advisories: self.advisories.clone(),
         }
         .compile()
         .map_err(|errors| {

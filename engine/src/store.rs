@@ -26,7 +26,12 @@ use crate::inventory::{Component, Deployed, DirError, Inventory, StackRead};
 use crate::versions::Change;
 
 /// Never edit a migration that has shipped: add the next.
-const MIGRATIONS: &[(i64, &str)] = &[(1, SCHEMA_V1), (2, SCHEMA_V2), (3, SCHEMA_V3)];
+const MIGRATIONS: &[(i64, &str)] = &[
+    (1, SCHEMA_V1),
+    (2, SCHEMA_V2),
+    (3, SCHEMA_V3),
+    (4, SCHEMA_V4),
+];
 
 const SCHEMA_V1: &str = "
 CREATE TABLE stacks (
@@ -136,6 +141,17 @@ const SCHEMA_V3: &str = "
 ALTER TABLE components ADD COLUMN absent_since INTEGER;
 ";
 
+/// Security advisories (U4b): each repository's list as last read (the daily read survives a
+/// restart), and per component what the last comparison left besides findings.
+const SCHEMA_V4: &str = "
+CREATE TABLE advisory_lists (
+    repository TEXT PRIMARY KEY,
+    fetched_at INTEGER NOT NULL,
+    advisories TEXT NOT NULL
+);
+ALTER TABLE checks ADD COLUMN advisories TEXT;
+";
+
 /// The table of applied migrations, as mxbot-common's SQLite module writes it.
 const SCHEMA_MIGRATIONS: &str = "CREATE TABLE IF NOT EXISTS schema_migrations (
              version     INTEGER PRIMARY KEY,
@@ -239,6 +255,10 @@ pub struct Detail {
     /// What a security finding is about.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub advisory: Option<Advisory>,
+    /// The release's notes name security fixes (a rule's `security_notes`): a hint, not an
+    /// advisory.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub security_fixes: bool,
 }
 
 /// An advisory that covers the installed version.
@@ -254,21 +274,43 @@ pub struct Advisory {
     /// The tag that has the fix and can be installed now (an image for the platform exists).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub installable: Option<String>,
+    /// To be said at once: installable, and severe enough (decided by the check, from
+    /// `advisories.urgent_from`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub urgent: bool,
+    /// The advisory's title, as written (data, never markup).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
 }
 
-/// An advisory's severity, as GitHub's advisories write it.
+/// An advisory's severity, as GitHub's advisories write it (`medium` is moderate). An
+/// advisory that states none is never urgent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
+    Unknown,
     Low,
+    #[serde(alias = "medium")]
     Moderate,
     High,
     Critical,
 }
 
 impl Severity {
+    /// As an advisory states it; anything else is unknown.
+    pub fn from_advisory(text: Option<&str>) -> Severity {
+        match text.map(str::to_ascii_lowercase).as_deref() {
+            Some("low") => Severity::Low,
+            Some("medium" | "moderate") => Severity::Moderate,
+            Some("high") => Severity::High,
+            Some("critical") => Severity::Critical,
+            _ => Severity::Unknown,
+        }
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
+            Severity::Unknown => "severity unknown",
             Severity::Low => "low",
             Severity::Moderate => "moderate",
             Severity::High => "high",
@@ -276,10 +318,6 @@ impl Severity {
         }
     }
 }
-
-/// From this severity on, a security finding whose fix can be installed is urgent: the bot
-/// says so at once instead of in its weekly report.
-pub const URGENT_FROM: Severity = Severity::High;
 
 /// One thing a successful check found to move to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -314,14 +352,15 @@ pub struct Finding {
 }
 
 impl Finding {
-    /// A security finding whose fix can be installed now, from [`URGENT_FROM`] on.
+    /// A security finding whose fix can be installed now, severe enough to be said at once
+    /// (the check decides, [`Advisory::urgent`]).
     pub fn is_urgent(&self) -> bool {
         self.slot == Slot::Security
             && self
                 .detail
                 .advisory
                 .as_ref()
-                .is_some_and(|a| a.installable.is_some() && a.severity >= URGENT_FROM)
+                .is_some_and(|a| a.urgent && a.installable.is_some())
     }
 }
 
@@ -337,6 +376,9 @@ pub struct Pending {
 pub enum CheckRecord {
     /// Complete: these are the offers now (none: up to date).
     Success(Vec<Offer>),
+    /// Complete except the advisories: every finding but the security ones follows the
+    /// offers.
+    WithoutAdvisories(Vec<Offer>),
     /// Not complete; findings stay as they are.
     Failure {
         outage: bool,
@@ -362,6 +404,42 @@ pub struct CheckState {
     pub source: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub pending: Vec<Pending>,
+    /// The advisories' side of the last checks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub advisories: Option<AdvisoryState>,
+}
+
+/// A component's advisories besides its security findings: where they come from, what may
+/// concern it, and whether the last attempt to read them failed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdvisoryState {
+    /// `<owner>/<name>` on GitHub.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+    /// When the list last compared was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_at: Option<Timestamp>,
+    /// Advisories that might concern the installed version, and why they are not confirmed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub possible: Vec<crate::advisories::Assessed>,
+    /// Not compared at all, and why (an installed version that is no plain version).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncompared: Option<String>,
+    /// The last attempt to read them failed: the security findings stay as they were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failing_since: Option<Timestamp>,
+}
+
+/// What the advisories of one check came to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AdvisoryOutcome {
+    /// None for this component (no repository, off by a rule, no advisory source).
+    NotAsked,
+    Checked(AdvisoryState),
+    /// Not read: why. The security findings and the possible list stay.
+    Failed(String),
 }
 
 /// A round as kept.
@@ -860,7 +938,7 @@ impl Store {
                         params![id, now, reason, host, outage],
                     )?;
                 }
-                CheckRecord::Success(offers) => {
+                CheckRecord::Success(offers) | CheckRecord::WithoutAdvisories(offers) => {
                     tx.execute(
                         "INSERT INTO checks (component_id, last_success) VALUES (?1, ?2)
                          ON CONFLICT (component_id) DO UPDATE SET last_success = ?2,
@@ -868,7 +946,8 @@ impl Store {
                              failing_since = NULL",
                         params![id, now],
                     )?;
-                    reconcile(&tx, id, offers, now)?;
+                    let keep_security = matches!(record, CheckRecord::WithoutAdvisories(_));
+                    reconcile(&tx, id, offers, keep_security, now)?;
                 }
             }
             tx.commit()?;
@@ -967,7 +1046,7 @@ impl Store {
         self.with(|c| {
             let mut stmt = c.prepare(
                 "SELECT component_id, last_success, last_failure, failure, failing_since,
-                        failure_host, outage, source, pending FROM checks",
+                        failure_host, outage, source, pending, advisories FROM checks",
             )?;
             let rows = stmt.query_map([], |r| {
                 let pending: Option<String> = r.get(8)?;
@@ -984,6 +1063,9 @@ impl Store {
                         pending: pending
                             .and_then(|p| serde_json::from_str(&p).ok())
                             .unwrap_or_default(),
+                        advisories: r
+                            .get::<_, Option<String>>(9)?
+                            .and_then(|a| serde_json::from_str(&a).ok()),
                     },
                 ))
             })?;
@@ -998,6 +1080,83 @@ impl Store {
             c.execute(
                 "UPDATE checks SET source = ?2, pending = ?3 WHERE component_id = ?1",
                 params![id, source, pending],
+            )?;
+            Ok(())
+        })
+    }
+
+    /// What a successful check's advisories came to: replaced when they were read, the
+    /// failure added to what was there when not.
+    pub fn note_advisories(
+        &self,
+        id: &str,
+        outcome: &AdvisoryOutcome,
+        now: Timestamp,
+    ) -> Result<()> {
+        self.with(|c| {
+            let tx = c.transaction()?;
+            let kept: Option<AdvisoryState> = tx
+                .query_row(
+                    "SELECT advisories FROM checks WHERE component_id = ?1",
+                    [id],
+                    |r| r.get::<_, Option<String>>(0),
+                )
+                .optional()?
+                .flatten()
+                .and_then(|a| serde_json::from_str(&a).ok());
+            let state = match outcome {
+                AdvisoryOutcome::NotAsked => None,
+                AdvisoryOutcome::Checked(state) => Some(state.clone()),
+                AdvisoryOutcome::Failed(reason) => {
+                    let mut state = kept.unwrap_or_default();
+                    state.failing_since = state.failing_since.or(Some(now));
+                    state.failure = Some(reason.clone());
+                    Some(state)
+                }
+            };
+            let json = state.map(|s| serde_json::to_string(&s).unwrap_or_else(|_| "{}".into()));
+            tx.execute(
+                "UPDATE checks SET advisories = ?2 WHERE component_id = ?1",
+                params![id, json],
+            )?;
+            tx.commit()?;
+            Ok(())
+        })
+    }
+
+    /// A repository's advisories as last read.
+    pub fn advisory_list(
+        &self,
+        repository: &str,
+    ) -> Result<Option<crate::advisories::AdvisoryList>> {
+        self.with(|c| {
+            let row: Option<(Timestamp, String)> = c
+                .query_row(
+                    "SELECT fetched_at, advisories FROM advisory_lists WHERE repository = ?1",
+                    [repository],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            Ok(row.and_then(|(fetched_at, json)| {
+                // a list this version cannot read is read again
+                let advisories = serde_json::from_str(&json).ok()?;
+                Some(crate::advisories::AdvisoryList {
+                    repository: repository.to_owned(),
+                    fetched_at,
+                    advisories,
+                })
+            }))
+        })
+    }
+
+    pub fn put_advisory_list(&self, list: &crate::advisories::AdvisoryList) -> Result<()> {
+        let json =
+            serde_json::to_string(&list.advisories).map_err(|e| StoreError(e.to_string()))?;
+        self.with(|c| {
+            c.execute(
+                "INSERT INTO advisory_lists (repository, fetched_at, advisories) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (repository) DO UPDATE SET fetched_at = ?2, advisories = ?3",
+                params![list.repository, list.fetched_at, json],
             )?;
             Ok(())
         })
@@ -1419,7 +1578,13 @@ fn upsert_component(
 
 /// The findings of a component after a successful check: what it shows is open (and seen
 /// now), what it no longer shows ends.
-fn reconcile(tx: &Transaction<'_>, id: &str, offers: &[Offer], now: Timestamp) -> Result<()> {
+fn reconcile(
+    tx: &Transaction<'_>,
+    id: &str,
+    offers: &[Offer],
+    keep_security: bool,
+    now: Timestamp,
+) -> Result<()> {
     let open: Vec<(i64, String, String)> = {
         let mut stmt = tx.prepare(
             "SELECT id, slot, target FROM findings WHERE component_id = ?1 AND resolved_at IS NULL",
@@ -1434,11 +1599,18 @@ fn reconcile(tx: &Transaction<'_>, id: &str, offers: &[Offer], now: Timestamp) -
         {
             continue;
         }
-        let resolution = if offers.iter().any(|o| o.slot.as_str() == slot) {
-            "superseded"
-        } else {
-            "gone"
-        };
+        // advisories not read: "no advisories" is not what that means
+        if keep_security && slot == Slot::Security.as_str() {
+            continue;
+        }
+        // one advisory never supersedes another: it is gone (withdrawn, or the version out
+        // of its range)
+        let resolution =
+            if slot != Slot::Security.as_str() && offers.iter().any(|o| o.slot.as_str() == slot) {
+                "superseded"
+            } else {
+                "gone"
+            };
         tx.execute(
             "UPDATE findings SET resolved_at = ?2, resolution = ?3 WHERE id = ?1",
             params![finding, now, resolution],

@@ -1,0 +1,758 @@
+[
+ {
+  "ghsa_id": "GHSA-qcp2-7vph-gq64",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-qcp2-7vph-gq64",
+  "summary": "Read-scoped API keys can reset cluster-group people data",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:44:58Z",
+  "updated_at": "2026-11-10T18:44:58Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-c9h4-ccvj-j2h2",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-c9h4-ccvj-j2h2",
+  "summary": "Unbounded motion-photo offset causes memory and disk exhaustion",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:44:59Z",
+  "updated_at": "2026-11-10T18:44:59Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-xm8q-2hq2-gpxg",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-xm8q-2hq2-gpxg",
+  "summary": "A share link with uploads disabled can test whether the owner has a given file",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:01Z",
+  "updated_at": "2026-11-10T18:45:01Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-v7v2-63g5-gwf7",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-v7v2-63g5-gwf7",
+  "summary": "Partner can read the sharer's Locked Folder metadata when a search request omits visibility",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:02Z",
+  "updated_at": "2026-11-10T18:45:02Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-p632-vh57-j6x4",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-p632-vh57-j6x4",
+  "summary": "Malicious or MITM Immich server can read, exfiltrate and delete arbitrary local files via the @immich/cli duplicate check",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:03Z",
+  "updated_at": "2026-11-10T18:45:03Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "@immich/cli"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-q89f-h332-8q2h",
+  "cve_id": "CVE-2026-105764",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-q89f-h332-8q2h",
+  "summary": "Authenticated SVG upload reaches ImageMagick coders and enables RCE",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-09-28T16:58:52Z",
+  "updated_at": "2026-10-05T23:06:44Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "docker",
+     "name": "ghcr.io/immich-app/immich-server"
+    },
+    "vulnerable_version_range": "v3.2.2",
+    "patched_versions": "v3.2.4"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-7j23-rprg-3g5q",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-7j23-rprg-3g5q",
+  "summary": "Attacker-chosen OAuth `state` cookie allows forced account linking and takeover of any account (bypasses the CVE-2025-43856 fix)",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:04Z",
+  "updated_at": "2026-11-10T18:45:04Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-h5w4-vjv4-9r5q",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-h5w4-vjv4-9r5q",
+  "summary": "Incorrect sanitization of continue URL on the /maintenance endpoint",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-08-23T17:52:57Z",
+  "updated_at": "2026-08-23T17:53:24Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "immich-server"
+    },
+    "vulnerable_version_range": "<= v3.1.0",
+    "patched_versions": "None"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-g4w3-c888-cr93",
+  "cve_id": "CVE-2026-119330",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-g4w3-c888-cr93",
+  "summary": "A regular user can create SharedLink for album/asset belonging to another user through CreateSharedLink API",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-10-19T14:15:08Z",
+  "updated_at": "2026-10-30T19:52:10Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<=3.1.0",
+    "patched_versions": "v3.2.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-gjj9-fvfp-jw63",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-gjj9-fvfp-jw63",
+  "summary": "Shared link \"Show metadata\" is not applied to POST /search/metadata, leaking EXIF and GPS",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:04Z",
+  "updated_at": "2026-11-10T18:45:05Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-9g87-8gwq-4xqp",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-9g87-8gwq-4xqp",
+  "summary": "Shared-link upload runs as the link owner, so the livePhotoVideoId owner check can never fail",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:05Z",
+  "updated_at": "2026-11-10T18:45:05Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-6jjx-fxr3-8vf2",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-6jjx-fxr3-8vf2",
+  "summary": "Cross-owner metadata write via POST /duplicates/resolve",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:06Z",
+  "updated_at": "2026-11-10T18:45:06Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-wjrq-m9hw-r4vq",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-wjrq-m9hw-r4vq",
+  "summary": "Stored XSS via SVG Asset",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:25Z",
+  "updated_at": "2026-11-10T18:45:25Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-wp5v-5wj6-j2fh",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-wp5v-5wj6-j2fh",
+  "summary": "Arbitrary File Read via Symlink Following in External Library Import",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:26Z",
+  "updated_at": "2026-11-10T18:45:26Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-g82p-27g4-864h",
+  "cve_id": "CVE-2026-104867",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-g82p-27g4-864h",
+  "summary": "Broken access control: GET /api/admin/users/{id}/calendar-heatmap is reachable by any authenticated non-admin user (cross-user activity/asset-count disclosure, includes archived and locked assets)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-13T15:26:42Z",
+  "updated_at": "2026-10-13T15:26:43Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich"
+    },
+    "vulnerable_version_range": ">= 3.0.0, <= 3.0.3",
+    "patched_versions": ""
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-72rm-x7xr-v679",
+  "cve_id": "CVE-2026-119328",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-72rm-x7xr-v679",
+  "summary": "Unauthenticated filesystem path injection (arbitrary directory write + recursive delete) in the machine-learning service",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-19T12:53:57Z",
+  "updated_at": "2026-10-30T19:49:15Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich"
+    },
+    "vulnerable_version_range": "<= 3.0.3",
+    "patched_versions": "v3.3.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-3mh5-gqfm-phgj",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-3mh5-gqfm-phgj",
+  "summary": "Cross-user disclosure of a user's Locked (hidden-vault) assets to a partner via timeline-bucket and search-statistics endpoints",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-19T12:53:19Z",
+  "updated_at": "2026-10-19T12:53:19Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich (immich-app/immich) — server"
+    },
+    "vulnerable_version_range": "<= 3.0.3",
+    "patched_versions": "v3.1.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-8xfw-gq8x-8mrr",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-8xfw-gq8x-8mrr",
+  "summary": "Unanchored Regex Allows Complete Bypass of Plugin allowedHosts SSRF Protection",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:27Z",
+  "updated_at": "2026-11-10T18:45:27Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "@immich/server"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-wwfq-95jq-3m3c",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-wwfq-95jq-3m3c",
+  "summary": "Path Traversal via Improper Prefix Check in Storage Template Engine (unsanitized EXIF Make/Model/LensModel)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:28Z",
+  "updated_at": "2026-11-10T18:45:28Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rq4j-mp2m-85qp",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-rq4j-mp2m-85qp",
+  "summary": "Shared-link archive downloads can bypass edited-asset enforcement and include original files",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:29Z",
+  "updated_at": "2026-11-10T18:45:29Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-j722-3hvf-c9vr",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-j722-3hvf-c9vr",
+  "summary": "Immich partner reads archived timeline metadata",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:30Z",
+  "updated_at": "2026-11-10T19:27:18Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-qp2h-w794-2vhf",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-qp2h-w794-2vhf",
+  "summary": "Incomplete fix for login continue redirect allows slash-backslash open redirect",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-07-06T09:50:45Z",
+  "updated_at": "2026-07-06T09:50:45Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= 2.7.5, and current main e2de8c7c536cac5a673a3aa60cc998815b62d247 after PR #28706",
+    "patched_versions": "v3.0.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-hv27-723h-qfjq",
+  "cve_id": "CVE-2026-119329",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-hv27-723h-qfjq",
+  "summary": "Partner \"view-only\" sharing leaks GPS coordinates of the sharer's archived assets via GET /api/map/markers (the map endpoint omits the archived-asset guard the timeline endpoint enforces)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-19T12:30:12Z",
+  "updated_at": "2026-10-30T19:50:30Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "immich-server",
+     "name": "immich-server"
+    },
+    "vulnerable_version_range": "<= v2.7.5 (current release)",
+    "patched_versions": "v3.0.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-c9mf-h82r-8p4j",
+  "cve_id": "CVE-2026-77439",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-c9mf-h82r-8p4j",
+  "summary": "Album Editor can escalate to Owner role and remove Owner-role members via unguarded API endpoints",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-19T14:16:09Z",
+  "updated_at": "2026-10-19T14:16:09Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "immich"
+    },
+    "vulnerable_version_range": "<= 3.0.0",
+    "patched_versions": "v3.0.3"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-8244-8vpr-vp9c",
+  "cve_id": "CVE-2026-53662",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-8244-8vpr-vp9c",
+  "summary": "One-click account takeover via XSS in login page continue redirect",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-06-01T17:46:22Z",
+  "updated_at": "2026-06-10T17:21:27Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "docker",
+     "name": "immich-server"
+    },
+    "vulnerable_version_range": "> main@4ffa26c9",
+    "patched_versions": "> main@4eb1003"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-v94m-9pp2-pm59",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-v94m-9pp2-pm59",
+  "summary": "Email HTML injection",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:31Z",
+  "updated_at": "2026-11-10T18:45:31Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-hfvf-5c8x-8rc4",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-hfvf-5c8x-8rc4",
+  "summary": "OIDC discovery/token/userinfo/JWKS fetches run with TLS certificate verification unconditionally disabled via allowInsecureRequests (CWE-295)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-07-06T09:50:45Z",
+  "updated_at": "2026-07-06T09:50:45Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "@immich/server"
+    },
+    "vulnerable_version_range": "<=latest",
+    "patched_versions": "v3.0.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-24fq-72x8-v7hm",
+  "cve_id": "CVE-2026-40096",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-24fq-72x8-v7hm",
+  "summary": "Open Redirect via Shared Album name",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-04-13T17:08:59Z",
+  "updated_at": "2026-04-13T17:08:59Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "docker",
+     "name": "immich-server"
+    },
+    "vulnerable_version_range": "< 2.7.3",
+    "patched_versions": ">= 2.7.3"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-jrp5-g662-hq92",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-jrp5-g662-hq92",
+  "summary": "Unsafe ZIP Entry Names (Zip Slip Class) in Archive Download Endpoint",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-07-06T09:50:43Z",
+  "updated_at": "2026-07-06T09:50:43Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "immich"
+    },
+    "vulnerable_version_range": ">2.6.2",
+    "patched_versions": "3.0.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-9qx4-67jm-cc66",
+  "cve_id": "CVE-2026-35455",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-9qx4-67jm-cc66",
+  "summary": "Stored XSS via OCR Text in 360° Panorama Viewer",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-04-08T14:55:23Z",
+  "updated_at": "2026-04-08T14:55:23Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "docker",
+     "name": "immich-server"
+    },
+    "vulnerable_version_range": "2.6.x",
+    "patched_versions": "2.7.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-hq46-gw2v-q86p",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-hq46-gw2v-q86p",
+  "summary": "SSRF via OAuth Profile Picture URL (CWE-918)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-07-06T09:50:44Z",
+  "updated_at": "2026-07-06T09:50:44Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "npm",
+     "name": "@immich/server"
+    },
+    "vulnerable_version_range": "<= 1.129.0",
+    "patched_versions": "v3.0.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-237r-x578-h5mv",
+  "cve_id": "CVE-2026-23896",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-237r-x578-h5mv",
+  "summary": "API Key Privilege Escalation",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-01-29T14:18:37Z",
+  "updated_at": "2026-01-29T14:18:37Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "docker",
+     "name": "immich-server"
+    },
+    "vulnerable_version_range": "< 2.4.1",
+    "patched_versions": ">= 2.5.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-jrj8-j4f9-9v85",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-jrj8-j4f9-9v85",
+  "summary": "Album Owner Information Disclosure via Shared Links",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-10T18:45:32Z",
+  "updated_at": "2026-11-10T18:45:32Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "immich-app/immich"
+    },
+    "vulnerable_version_range": "<= v3.3.6",
+    "patched_versions": "v3.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-hvq7-hq9r-8gjr",
+  "cve_id": null,
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-hvq7-hq9r-8gjr",
+  "summary": "[DCODX-AI] Shared-link authentication allows adding owner's assets to shared links (AssetShare authorization bypass)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-07-06T09:50:44Z",
+  "updated_at": "2026-07-06T09:50:45Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<=2.1.0",
+    "patched_versions": "v3.0.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-78x4-6x83-jx75",
+  "cve_id": "CVE-2026-25118",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-78x4-6x83-jx75",
+  "summary": "Insecure transmission of shared link password",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-04-02T19:45:30Z",
+  "updated_at": "2026-04-08T14:59:10Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "docker",
+     "name": "immich-server"
+    },
+    "vulnerable_version_range": "< v2.5.2",
+    "patched_versions": ">= 2.6.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-3832-6r8h-9cfm",
+  "cve_id": "CVE-2025-43856",
+  "html_url": "https://github.com/immich-app/immich/security/advisories/GHSA-3832-6r8h-9cfm",
+  "summary": "Account hijacking through oauth2",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2025-07-11T13:29:54Z",
+  "updated_at": "2026-10-27T00:00:49Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "docker",
+     "name": "immich-server"
+    },
+    "vulnerable_version_range": "< v1.132.0",
+    "patched_versions": ">= v1.132.0"
+   }
+  ]
+ }
+]

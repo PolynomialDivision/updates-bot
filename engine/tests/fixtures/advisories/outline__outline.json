@@ -1,0 +1,1304 @@
+[
+ {
+  "ghsa_id": "GHSA-x4w3-9p9j-cprh",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-x4w3-9p9j-cprh",
+  "summary": "users.update_role reveals whether a user id from another team exists and which role it has",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:59Z",
+  "updated_at": "2026-10-24T02:46:59Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.12.0",
+    "patched_versions": "1.12.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rq53-m97j-f2pg",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-rq53-m97j-f2pg",
+  "summary": "Unpublished documents remain publicly accessible and their shares cannot be revoked",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-24T02:47:01Z",
+  "updated_at": "2026-10-24T02:47:01Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.12.0",
+    "patched_versions": "1.12.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-h6ff-rw9x-5mq2",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-h6ff-rw9x-5mq2",
+  "summary": "Authenticated members can publish documents into private collections through a retained parent link",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:47:07Z",
+  "updated_at": "2026-10-24T02:47:07Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.12.0",
+    "patched_versions": "1.12.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rvj7-2gww-6xfq",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-rvj7-2gww-6xfq",
+  "summary": "Outline: shares.info parent-share discovery leaks private-collection name/path (and ancestor document titles/URLs + sharer identity) to a non-member",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-10-24T02:47:03Z",
+  "updated_at": "2026-10-24T02:47:03Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.12.0",
+    "patched_versions": "1.12.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-cprf-crfh-w3p4",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-cprf-crfh-w3p4",
+  "summary": "Email sign-in token has no server-side redemption check (confirmed in code; asymmetric with the sibling code+email flow; live replay not executed)",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-10-24T02:47:05Z",
+  "updated_at": "2026-10-24T02:47:05Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.12.0",
+    "patched_versions": "1.12.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-97vv-f6qq-6842",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-97vv-f6qq-6842",
+  "summary": "Auth-changing routes accept API keys / OAuth tokens (missing AuthenticationType.APP guard) → account takeover & persistence",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:55Z",
+  "updated_at": "2026-10-24T02:46:55Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.11.0",
+    "patched_versions": "1.11.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-w8vg-8mjx-xq8x",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-w8vg-8mjx-xq8x",
+  "summary": "Logout-revoked JWTs retain read/write access through existing document collaboration WebSockets",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:47Z",
+  "updated_at": "2026-10-26T01:34:16Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.11.0",
+    "patched_versions": "1.11.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-65xg-84g9-7hrm",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-65xg-84g9-7hrm",
+  "summary": "Existing collaboration connection remains writable after document archive or deletion",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:45Z",
+  "updated_at": "2026-10-24T02:46:45Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.11.0",
+    "patched_versions": "1.11.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-f28f-75h4-499q",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-f28f-75h4-499q",
+  "summary": "Cross-tenant account takeover via unverified Microsoft Graph `mail` attribute in Azure SSO callback",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:49Z",
+  "updated_at": "2026-10-24T02:46:49Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.11.0",
+    "patched_versions": "1.11.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-27h6-gg7j-wj5w",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-27h6-gg7j-wj5w",
+  "summary": "Cross-tenant authorization gap in the GitLab integration inbound-webhook handler",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:51Z",
+  "updated_at": "2026-10-24T02:46:51Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.11.0",
+    "patched_versions": "1.11.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-3jwc-gwg4-jqrq",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-3jwc-gwg4-jqrq",
+  "summary": "Attachment Import Preset Authorization Bypass",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:43Z",
+  "updated_at": "2026-10-24T02:46:43Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.1",
+    "patched_versions": "1.10.1"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-vfcq-7fxp-r7hf",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-vfcq-7fxp-r7hf",
+  "summary": "revisions.export authorizes listRevisions instead of download, so a Viewer can export revision markdown or HTML after admin disables ViewersCanExport, bypassing the Settings security export gate.",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:17Z",
+  "updated_at": "2026-10-24T02:46:17Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-5h2f-gc77-r2j2",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-5h2f-gc77-r2j2",
+  "summary": "Race Condition / TOCTOU in Multiple Resource Limit Checks Allows Bypass of Quota Enforcement",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:31Z",
+  "updated_at": "2026-10-24T02:46:31Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-5r93-89wq-vx52",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-5r93-89wq-vx52",
+  "summary": "Route-level rate limits are bypassed wholesale via path case variations (koa-router case-insensitive matching vs raw-path limiter keying)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:12Z",
+  "updated_at": "2026-10-24T02:46:12Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-969g-q5r9-f9pr",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-969g-q5r9-f9pr",
+  "summary": "Incomplete fix for GHSA-fp2g-2283-rwvj: CSRF token is not session-bound and the verifier falls back to the non-prefixed cookie",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:23Z",
+  "updated_at": "2026-10-24T02:46:23Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-593c-w8cr-c744",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-593c-w8cr-c744",
+  "summary": "API key and OAuth token scopes are not enforced at the point of use (further instances of CVE-2026-54573)",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:19Z",
+  "updated_at": "2026-10-24T02:46:19Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-cxh6-3jv2-9xcp",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-cxh6-3jv2-9xcp",
+  "summary": "Missing `await` disables comment-mark redaction on public shares, leaking internal user IDs to unauthenticated viewers",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:14Z",
+  "updated_at": "2026-10-24T02:46:14Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-g9wp-qv3q-2548",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-g9wp-qv3q-2548",
+  "summary": "revisions.list discloses metadata of soft-deleted documents to former readers",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:04Z",
+  "updated_at": "2026-10-24T02:46:04Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-w826-vphp-43r6",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-w826-vphp-43r6",
+  "summary": "Stored XSS via PDF attachment <embed> with unsanitized URL ",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:29Z",
+  "updated_at": "2026-10-24T02:46:29Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-px83-2m6m-7frj",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-px83-2m6m-7frj",
+  "summary": " Outline: Per-IP Share-Subscription Creation Limit Can Be Bypassed Indefinitely via the Stale-Unconfirmed Resend Path",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:35Z",
+  "updated_at": "2026-10-24T02:46:35Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-2jfj-rch9-whf4",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-2jfj-rch9-whf4",
+  "summary": "documents.export writes the archive into the anonymously served public bucket when the document title contains path traversal (FILE_STORAGE=local)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:33Z",
+  "updated_at": "2026-10-24T02:46:33Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-4x5j-6wvp-fc3m",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-4x5j-6wvp-fc3m",
+  "summary": "suggestions.mention returns the full workspace user and group directory to guests, bypassing the listUsers and listGroups policies (incomplete fix of fa2c49878)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:16Z",
+  "updated_at": "2026-10-24T02:46:16Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-2396-xfgx-jrq7",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-2396-xfgx-jrq7",
+  "summary": "Read-scoped API keys and OAuth grants obtain a collaboration token from auth.info and write to every document over the collaboration websocket, which performs no scope check",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:06Z",
+  "updated_at": "2026-10-24T02:46:06Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-6cv3-v7fh-v222",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-6cv3-v7fh-v222",
+  "summary": "documents.import publishes into an arbitrary collection when parentDocumentId and collectionId are sent together (incomplete fix of fecca544f / GHSA-c43v-wwv4-9mcc)",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:25Z",
+  "updated_at": "2026-10-24T02:46:25Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rmv5-jh9q-899h",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-rmv5-jh9q-899h",
+  "summary": "Public share subscribers receive email copies of documents the share itself will not serve (incomplete fix of 12c71f267)",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:38Z",
+  "updated_at": "2026-10-24T02:46:38Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-48rq-wx9j-g949",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-48rq-wx9j-g949",
+  "summary": "Account takeover via cross-provider providerId collision in userProvisioner (SSO/OIDC login)",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:53Z",
+  "updated_at": "2026-10-24T02:46:53Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.11.0",
+    "patched_versions": "1.11.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-m2h8-g6cf-42g7",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-m2h8-g6cf-42g7",
+  "summary": "Unauthorized disclosure of collection-less draft documents via relationships.list",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:36Z",
+  "updated_at": "2026-10-24T02:46:36Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-6mcq-gx87-gqrr",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-6mcq-gx87-gqrr",
+  "summary": "Completed collection exports remain permanently downloadable by their creator after their access to the source collection is revoked",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:21Z",
+  "updated_at": "2026-10-24T02:46:21Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-wp3v-3485-f3r6",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-wp3v-3485-f3r6",
+  "summary": "shares.info discloses the share creator's internal profile, including team role, to unauthenticated visitors",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:08Z",
+  "updated_at": "2026-10-24T02:46:08Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-fjc7-xv59-m9jp",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-fjc7-xv59-m9jp",
+  "summary": "relationships.list discloses inaccessible document UUIDs when no anchor ID is supplied",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:27Z",
+  "updated_at": "2026-10-24T02:46:27Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-j99w-85jw-w4hx",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-j99w-85jw-w4hx",
+  "summary": "Account Identity Collision via Unverified Email Overwrite on SSO Re-Login (userProvisioner)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:40Z",
+  "updated_at": "2026-10-24T02:46:40Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-mf33-ppqw-97v5",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-mf33-ppqw-97v5",
+  "summary": "Authorization Bypass in shares.create Allows Viewers to Retrieve Existing Public Share URLs",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:01Z",
+  "updated_at": "2026-10-24T02:46:01Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.9.0",
+    "patched_versions": "1.9.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-x92r-w4r2-vwmf",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-x92r-w4r2-vwmf",
+  "summary": "Slack Webhook URL Disclosure to Regular Members via integrations.list and integrations.info",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-07-30T12:42:35Z",
+  "updated_at": "2026-07-30T12:42:35Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.9.0",
+    "patched_versions": "1.9.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-m28f-fh92-c93w",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-m28f-fh92-c93w",
+  "summary": "Pinterest embed host validation uses endsWith suffix match, allowing attacker-controlled hosts whose name ends with the literal substring \"pinterest.com\" to be rendered as legitimate Pinterest embeds on the Outline origin.",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:45:51Z",
+  "updated_at": "2026-10-24T02:45:51Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.9.0",
+    "patched_versions": "1.9.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-q9p3-66p5-76wp",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-q9p3-66p5-76wp",
+  "summary": "SSRF protection bypass: IPv4-mapped IPv6 addresses classified as public (reaches cloud metadata / internal hosts)",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:02Z",
+  "updated_at": "2026-10-24T02:46:02Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.9.0",
+    "patched_versions": "1.9.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-2cr5-465m-rwj9",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-2cr5-465m-rwj9",
+  "summary": "Revoked Collaborators Retain Read/Write Access Through Existing Collaboration WebSocket Sessions",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:10Z",
+  "updated_at": "2026-10-24T02:46:10Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.10.0",
+    "patched_versions": "1.10.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-wgqc-257g-78v3",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-wgqc-257g-78v3",
+  "summary": "Timing-Unsafe Token Comparison in Unauthenticated Unsubscribe Endpoints",
+  "severity": "low",
+  "state": "published",
+  "published_at": "2026-06-06T14:20:50Z",
+  "updated_at": "2026-07-22T19:05:51Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "0.69.0-1.8.0",
+    "patched_versions": "1.8.1"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-33jq-x32c-3ccw",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-33jq-x32c-3ccw",
+  "summary": "Webhook subscription persists after creator's account deletion",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-06-06T14:35:33Z",
+  "updated_at": "2026-06-06T14:35:33Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<= 1.7.1",
+    "patched_versions": "1.8.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-c43v-wwv4-9mcc",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-c43v-wwv4-9mcc",
+  "summary": "Viewer users can publish documents into restricted collections through Outline MCP workflow",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-07-27T21:35:52Z",
+  "updated_at": "2026-10-28T09:57:03Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "1.7.0",
+    "patched_versions": "1.8.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-5x79-rj4g-qrh8",
+  "cve_id": "CVE-2026-54573",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-5x79-rj4g-qrh8",
+  "summary": "Authorization Bypass in API Key/OAuth Scopes via Path Parsing Discrepancy",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-06-15T22:58:20Z",
+  "updated_at": "2026-06-15T22:58:20Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<= 1.7.1",
+    "patched_versions": "1.8.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-m9vh-j2wc-xj24",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-m9vh-j2wc-xj24",
+  "summary": "Pre-auth account takeover via Azure and Discord OAuth adapters trusting unverified email claim (nOAuth-class, shared email-merge primitive in userProvisioner)",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-10-24T02:46:57Z",
+  "updated_at": "2026-10-24T02:46:57Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "other",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 1.11.0",
+    "patched_versions": "1.11.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-pp65-6cc2-4mx9",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-pp65-6cc2-4mx9",
+  "summary": "MCP `list_documents` tool exact-match lookup leaks unauthorized document metadata",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-06-06T14:22:37Z",
+  "updated_at": "2026-06-06T14:22:50Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "1.6.0-1.7.1",
+    "patched_versions": "1.8.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-mjgw-5j7q-gv8v",
+  "cve_id": "CVE-2026-44695",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-mjgw-5j7q-gv8v",
+  "summary": "Slack OAuth state can link a victim Outline account to an attacker Slack identity",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-05-07T12:48:45Z",
+  "updated_at": "2026-05-07T18:29:26Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<1.7.1",
+    "patched_versions": "1.7.1"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-gf8h-cv9v-q4fw",
+  "cve_id": "CVE-2026-43890",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-gf8h-cv9v-q4fw",
+  "summary": "IDOR in subscriptions.create allows cross-tenant subscription on private documents (sibling of GHSA-23jj-rp48-w7q7)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-05-07T12:48:21Z",
+  "updated_at": "2026-05-07T12:48:21Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "0.82.1-1.7.0",
+    "patched_versions": "1.7.1"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-7732-6qrg-wjf4",
+  "cve_id": "CVE-2026-43886",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-7732-6qrg-wjf4",
+  "summary": "OAuth Scope Validation Logic Error Allows Privilege Escalation to Wildcard API Access",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-05-07T12:47:55Z",
+  "updated_at": "2026-05-07T12:47:55Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "0.84.0-1.6.1",
+    "patched_versions": "1.7.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-hqmp-r5jw-265r",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-hqmp-r5jw-265r",
+  "summary": "Attachment Preset Size-Limit Bypass and Storage Accounting Corruption in Local-Storage Mode",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-04-25T02:18:10Z",
+  "updated_at": "2026-04-25T02:18:10Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<1.7.0",
+    "patched_versions": "1.7.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-hw32-2v7j-mgqc",
+  "cve_id": "CVE-2026-43888",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-hw32-2v7j-mgqc",
+  "summary": "Zip Extraction Path Escape via PATH_MAX Truncation in Collection Import",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-05-07T12:47:40Z",
+  "updated_at": "2026-05-07T12:47:40Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<1.7.0",
+    "patched_versions": "1.7.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rg4j-pmch-w6pm",
+  "cve_id": "CVE-2026-43889",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-rg4j-pmch-w6pm",
+  "summary": "Unauthorized Document Publication via Mixed collectionId+documentId Share",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-05-07T12:47:25Z",
+  "updated_at": "2026-05-07T12:47:25Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<1.7.0",
+    "patched_versions": "1.7.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-23jj-rp48-w7q7",
+  "cve_id": "CVE-2026-41649",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-23jj-rp48-w7q7",
+  "summary": "IDOR in document share creation allows unauthorized access to private documents across workspaces",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-04-25T02:09:12Z",
+  "updated_at": "2026-04-25T02:09:12Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "outline"
+    },
+    "vulnerable_version_range": ">= 0.86.0, < 1.7.0",
+    "patched_versions": "1.7.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rqrg-f3qc-xvgh",
+  "cve_id": "CVE-2026-43887",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-rqrg-f3qc-xvgh",
+  "summary": "Stored XSS via Comment Mentions",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-04-25T11:38:47Z",
+  "updated_at": "2026-05-04T16:29:54Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "0.84.0-1.6.1",
+    "patched_versions": "1.7.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-cwhc-53hw-qqx6",
+  "cve_id": "CVE-2026-33640",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-cwhc-53hw-qqx6",
+  "summary": "Rate limit bypass allows brute force of email login OTP",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-03-23T22:39:34Z",
+  "updated_at": "2026-03-23T22:39:34Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "outline"
+    },
+    "vulnerable_version_range": "0.86.0-1.6.0",
+    "patched_versions": "1.6.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rg3q-3m93-rq7m",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-rg3q-3m93-rq7m",
+  "summary": "Insufficient JWT Verification in Rate Limiter Middleware Enables Denial of Service",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-04-25T02:11:40Z",
+  "updated_at": "2026-04-25T02:11:40Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<1.7.0",
+    "patched_versions": "1.7.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-69x7-6fcr-mm6g",
+  "cve_id": "CVE-2026-28506",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-69x7-6fcr-mm6g",
+  "summary": "Information Disclosure in Activity Logs allows User Enumeration of Private Drafts",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-03-16T02:56:14Z",
+  "updated_at": "2026-03-16T02:56:14Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<1.5.0",
+    "patched_versions": "1.5.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-gmr5-43f5-79f5",
+  "cve_id": "CVE-2026-24901",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-gmr5-43f5-79f5",
+  "summary": "IDOR allows unauthorized viewing and seizing of private deleted drafts",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-03-16T02:56:55Z",
+  "updated_at": "2026-03-16T02:56:55Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<1.4.0",
+    "patched_versions": "1.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-7r4f-3wjv-83xf",
+  "cve_id": "CVE-2026-25062",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-7r4f-3wjv-83xf",
+  "summary": "Arbitrary File Read via Path Traversal in JSON Import",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-02-11T02:31:28Z",
+  "updated_at": "2026-02-12T02:11:57Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "outline"
+    },
+    "vulnerable_version_range": "<1.4.0",
+    "patched_versions": "1.4.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-mx2c-3g2x-5m9m",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-mx2c-3g2x-5m9m",
+  "summary": "Suspended user authentication bypass via WebSocket connections",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2025-11-16T15:09:42Z",
+  "updated_at": "2025-11-16T15:09:42Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<= v1.0.1",
+    "patched_versions": "1.1.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-c8xf-3j86-7686",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-c8xf-3j86-7686",
+  "summary": "Privilege escalation vulnerability via document sharing functionality",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2025-11-16T15:10:26Z",
+  "updated_at": "2025-11-16T15:10:26Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<= v1.0.1",
+    "patched_versions": "1.1.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-h9mv-vg9r-8c7c",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-h9mv-vg9r-8c7c",
+  "summary": "Event Access Insecure Direct Object Reference (IDOR)",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2025-11-16T15:10:45Z",
+  "updated_at": "2025-11-16T15:10:45Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "0.53.0-0.87.3",
+    "patched_versions": "v1.0.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-fp2g-2283-rwvj",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-fp2g-2283-rwvj",
+  "summary": "Cross-site request forgery via sibling domains",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2025-09-02T15:15:25Z",
+  "updated_at": "2025-09-02T15:15:25Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 0.87.0",
+    "patched_versions": "0.87.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-jfhx-7phw-9gq3",
+  "cve_id": null,
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-jfhx-7phw-9gq3",
+  "summary": "Blind server-side request forgery",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2025-09-02T14:53:15Z",
+  "updated_at": "2025-09-02T14:53:15Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "< 0.87.0",
+    "patched_versions": "0.87.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-gcj7-c9jv-fhgf",
+  "cve_id": "CVE-2025-58351",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-gcj7-c9jv-fhgf",
+  "summary": "Local File Storage Leading to CSP bypass",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2025-09-02T07:25:48Z",
+  "updated_at": "2025-09-02T07:25:48Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "v0.72.0",
+    "patched_versions": "v0.84.0"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-888c-mvg8-v6wh",
+  "cve_id": "CVE-2024-40626",
+  "html_url": "https://github.com/outline/outline/security/advisories/GHSA-888c-mvg8-v6wh",
+  "summary": "Stored XSS vulnerability in Outline editor",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2024-07-16T12:29:51Z",
+  "updated_at": "2024-07-16T17:32:47Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "Outline"
+    },
+    "vulnerable_version_range": "<v0.77.3",
+    "patched_versions": "v0.77.3"
+   }
+  ]
+ }
+]

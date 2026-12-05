@@ -1,0 +1,1772 @@
+[
+ {
+  "ghsa_id": "GHSA-jw8g-8f5p-9pwm",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-jw8g-8f5p-9pwm",
+  "summary": "Flow stages skipped on errors during policy execution",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-11-25T14:53:37Z",
+  "updated_at": "2026-11-25T14:53:37Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.8",
+    "patched_versions": "2026.5.9"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.6",
+    "patched_versions": "2026.8.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-g9hc-mm35-wh9v",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-g9hc-mm35-wh9v",
+  "summary": "Recipient override in the SMS authenticator",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-11-25T14:53:19Z",
+  "updated_at": "2026-11-25T14:53:19Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.6",
+    "patched_versions": "2026.8.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.8",
+    "patched_versions": "2026.5.9"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-hp5v-fgcf-jhrh",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-hp5v-fgcf-jhrh",
+  "summary": "Request Smuggling via Forwarded Hop-by-Hop Headers",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-11-25T14:53:04Z",
+  "updated_at": "2026-11-25T14:53:04Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.6",
+    "patched_versions": "2026.8.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.8",
+    "patched_versions": "2026.5.9"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-pvq8-8pj6-m4r4",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-pvq8-8pj6-m4r4",
+  "summary": "Cross-site scripting via notification links",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-11-25T14:54:42Z",
+  "updated_at": "2026-11-25T14:54:42Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.6",
+    "patched_versions": "2026.8.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.8",
+    "patched_versions": "2026.5.9"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-p8h5-jjx3-27hf",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-p8h5-jjx3-27hf",
+  "summary": "Cross-site scripting via sent emails in the event log",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-11-25T14:53:54Z",
+  "updated_at": "2026-11-25T14:53:54Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.8",
+    "patched_versions": "2026.5.9"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.6",
+    "patched_versions": "2026.8.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-cxwx-9x59-28qm",
+  "cve_id": "CVE-2026-94613",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-cxwx-9x59-28qm",
+  "summary": "Denial of Service via Malformed SAML Messages",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-09-09T14:10:02Z",
+  "updated_at": "2026-11-20T16:18:36Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.1",
+    "patched_versions": "2026.8.2"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.6",
+    "patched_versions": "2026.5.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.6",
+    "patched_versions": "2026.2.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-9r9v-255q-7ffr",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-9r9v-255q-7ffr",
+  "summary": "Command execution via Kubernetes outpost integrations",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-11-25T14:53:28Z",
+  "updated_at": "2026-11-25T14:53:28Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.8",
+    "patched_versions": "2026.5.9"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.6",
+    "patched_versions": "2026.8.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-pcqx-8jx6-68x4",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-pcqx-8jx6-68x4",
+  "summary": "Unbounded decompression of SAML messages",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-11-25T14:54:07Z",
+  "updated_at": "2026-11-25T14:54:07Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.8",
+    "patched_versions": "2026.5.9"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.6",
+    "patched_versions": "2026.8.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-6v2c-352p-ghmw",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-6v2c-352p-ghmw",
+  "summary": "Federated JWTs matched to existing users by username",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-11-25T14:54:18Z",
+  "updated_at": "2026-11-25T14:54:18Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.8",
+    "patched_versions": "2026.5.9"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.6",
+    "patched_versions": "2026.8.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-qgqp-xh8r-v73r",
+  "cve_id": "CVE-2026-94606",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-qgqp-xh8r-v73r",
+  "summary": "MFA bypass via recipient override in the email authenticator",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-09-09T14:09:52Z",
+  "updated_at": "2026-09-22T23:37:16Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.1",
+    "patched_versions": "2026.8.2"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.6",
+    "patched_versions": "2026.5.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.6",
+    "patched_versions": "2026.2.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-55mc-jpww-xm3p",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-55mc-jpww-xm3p",
+  "summary": "Unauthenticated Access via Path Normalization Differential in Nginx Forward-Auth Mode",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-11-25T14:52:41Z",
+  "updated_at": "2026-11-25T14:52:41Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.6",
+    "patched_versions": "2026.8.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.8",
+    "patched_versions": "2026.5.9"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-35v6-hv2g-6992",
+  "cve_id": "CVE-2026-57580",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-35v6-hv2g-6992",
+  "summary": "Account Takeover via SAML NameID Comment Truncation",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-07-15T13:55:12Z",
+  "updated_at": "2026-07-15T13:55:12Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.4",
+    "patched_versions": "2026.5.5"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.5",
+    "patched_versions": "2026.2.6"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-h8ff-c3h7-2gf8",
+  "cve_id": "CVE-2026-55106",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-h8ff-c3h7-2gf8",
+  "summary": "LDAP Source debug endpoint accessible without authorization",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-07-15T13:54:57Z",
+  "updated_at": "2026-07-15T13:54:57Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.5",
+    "patched_versions": "2026.2.6"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.4",
+    "patched_versions": "2026.5.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rv9x-92g6-9cpf",
+  "cve_id": "CVE-2026-61574",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-rv9x-92g6-9cpf",
+  "summary": "RAC endpoints and their stored credentials are exposed to any authenticated user, and connections can cross application boundaries",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-07-15T13:55:24Z",
+  "updated_at": "2026-07-16T10:02:20Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.4",
+    "patched_versions": "2026.5.5"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.5",
+    "patched_versions": "2026.2.6"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-j3px-vjgh-6p6f",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-j3px-vjgh-6p6f",
+  "summary": "Authentication bypass in proxy providers via path normalization differential",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-11-25T14:52:54Z",
+  "updated_at": "2026-11-25T14:52:54Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.6",
+    "patched_versions": "2026.8.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.8",
+    "patched_versions": "2026.5.9"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-3v9h-3hrm-29cx",
+  "cve_id": "CVE-2026-54730",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-3v9h-3hrm-29cx",
+  "summary": "Google Chrome device trust stages can be bypassed",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-07-15T13:55:07Z",
+  "updated_at": "2026-07-15T13:55:07Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<= 2026.2.5",
+    "patched_versions": "2026.2.6"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": ""
+    },
+    "vulnerable_version_range": "<= 2026.5.4",
+    "patched_versions": "2026.5.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-4x4c-384x-386f",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-4x4c-384x-386f",
+  "summary": "Webhook responses disclosed by notification transport tests",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-11-25T14:54:27Z",
+  "updated_at": "2026-11-25T14:54:27Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.6",
+    "patched_versions": "2026.8.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.8",
+    "patched_versions": "2026.5.9"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-xp7f-xjjx-gwm8",
+  "cve_id": "CVE-2026-49448",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-xp7f-xjjx-gwm8",
+  "summary": "SourceStage bypass via empty POST",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-05-28T14:00:24Z",
+  "updated_at": "2026-06-08T14:42:43Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<=2025.12.5",
+    "patched_versions": "2025.12.6"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<=2026.2.3",
+    "patched_versions": "2026.2.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<=2026.5.0",
+    "patched_versions": "2026.5.1"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-wr38-7xg8-fqxr",
+  "cve_id": "CVE-2026-49443",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-wr38-7xg8-fqxr",
+  "summary": "`UserSourceConnection.user` and `GroupSourceConnection.group` are changeable through the API",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-05-28T14:00:27Z",
+  "updated_at": "2026-05-30T05:32:04Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<=2025.12.5",
+    "patched_versions": "2025.12.6"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<=2026.2.3",
+    "patched_versions": "2026.2.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<=2026.5.0",
+    "patched_versions": "2026.5.1"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-h6c5-mpvq-j4jc",
+  "cve_id": "CVE-2026-94609",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-h6c5-mpvq-j4jc",
+  "summary": "Privilege escalation via delegated group and user management",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-09-09T14:09:54Z",
+  "updated_at": "2026-09-22T23:37:52Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.6",
+    "patched_versions": "2026.5.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.6",
+    "patched_versions": "2026.2.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.1",
+    "patched_versions": "2026.8.2"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-c3m2-jqmq-pvp3",
+  "cve_id": "CVE-2026-47201",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-c3m2-jqmq-pvp3",
+  "summary": "XML Signature Wrapping in SAML Source ACS allows authentication as arbitrary federated user",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-05-28T14:00:23Z",
+  "updated_at": "2026-05-28T14:00:23Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.12.5",
+    "patched_versions": "2025.12.6"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.3",
+    "patched_versions": "2026.2.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.0",
+    "patched_versions": "2026.5.1"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-m9h4-7j9c-55x9",
+  "cve_id": "CVE-2026-94611",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-m9h4-7j9c-55x9",
+  "summary": "Certain stored credentials readable with view permission alone",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-09-09T14:09:59Z",
+  "updated_at": "2026-09-22T23:38:28Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.6",
+    "patched_versions": "2026.2.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.6",
+    "patched_versions": "2026.5.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.1",
+    "patched_versions": "2026.8.2"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-cqj8-fxxf-9pg7",
+  "cve_id": "CVE-2026-94612",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-cqj8-fxxf-9pg7",
+  "summary": "Authentication bypass in SAML Sources via assertion confusion and replay",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-09-09T14:09:56Z",
+  "updated_at": "2026-09-23T08:08:17Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.6",
+    "patched_versions": "2026.2.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.6",
+    "patched_versions": "2026.5.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.8.1",
+    "patched_versions": "2026.8.2"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-hmrg-vpp4-gj88",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-hmrg-vpp4-gj88",
+  "summary": "Broken access control in Shared Signals Framework stream management",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-07-15T13:55:35Z",
+  "updated_at": "2026-07-15T13:55:35Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.5.4",
+    "patched_versions": "2026.5.5"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.5",
+    "patched_versions": "2026.2.6"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-pgff-5mx8-fqj3",
+  "cve_id": "CVE-2026-42849",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-pgff-5mx8-fqj3",
+  "summary": "Reflected XSS in SFE",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-05-12T16:24:25Z",
+  "updated_at": "2026-05-12T16:24:25Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.2",
+    "patched_versions": "2026.2.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.12.4",
+    "patched_versions": "2025.12.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-995q-72cw-cfw3",
+  "cve_id": "CVE-2026-41569",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-995q-72cw-cfw3",
+  "summary": "WS-Federation wreply origin bypass can exfiltrate signed login responses to attacker-controlled endpoints",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-05-12T16:24:31Z",
+  "updated_at": "2026-05-13T11:21:34Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.2",
+    "patched_versions": "2026.2.3"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-9wj8-xv4r-qwrp",
+  "cve_id": "CVE-2026-40165",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-9wj8-xv4r-qwrp",
+  "summary": "SAML NameID XML Comment Injection Enables Authentication Bypass via Identifier Truncation",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-05-12T16:23:36Z",
+  "updated_at": "2026-05-12T16:23:36Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.2",
+    "patched_versions": "2026.2.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.12.4",
+    "patched_versions": "2025.12.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-5wcc-hf24-rf5h",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-5wcc-hf24-rf5h",
+  "summary": " Unauthenticated Access via Client-Controlled X-Original-URI Header in Nginx Forward-Auth Mode",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-05-12T16:23:41Z",
+  "updated_at": "2026-05-12T16:23:41Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.2",
+    "patched_versions": "2026.2.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.12.4",
+    "patched_versions": "2025.12.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-hhpc-rqgm-pxj4",
+  "cve_id": "CVE-2026-40166",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-hhpc-rqgm-pxj4",
+  "summary": "Non-admin user can retrieve confidential OAuth client_secret via /api/v3/oauth2/access_tokens/",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-05-12T16:23:46Z",
+  "updated_at": "2026-05-12T17:14:06Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.2",
+    "patched_versions": "2026.2.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.12.4",
+    "patched_versions": "2025.12.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-4v4x-x5pr-8gp2",
+  "cve_id": "CVE-2026-41577",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-4v4x-x5pr-8gp2",
+  "summary": "SAML source does not validate Conditions, timing, or audience on assertions",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2026-05-12T16:23:51Z",
+  "updated_at": "2026-05-12T16:23:51Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "pip",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.2.4",
+    "patched_versions": ""
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-3wf5-rj6w-7527",
+  "cve_id": null,
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-3wf5-rj6w-7527",
+  "summary": "OAuth2 Redirect URI Poisoning via Auto-Save on Unconfigured Provider",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-05-12T16:24:16Z",
+  "updated_at": "2026-05-12T17:36:04Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.2",
+    "patched_versions": "2026.2.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.12.4",
+    "patched_versions": "2025.12.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-h6x7-hjjc-wjc9",
+  "cve_id": "CVE-2026-40172",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-h6x7-hjjc-wjc9",
+  "summary": "Privilege Escalation via User PATCH: Superuser Group Assignment Bypasses enable_group_superuser",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-05-12T16:24:21Z",
+  "updated_at": "2026-05-12T16:24:21Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.12.4",
+    "patched_versions": "2025.12.5"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2026.2.2",
+    "patched_versions": "2026.2.3"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-jh35-c4cc-wjm4",
+  "cve_id": "CVE-2026-25922",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-jh35-c4cc-wjm4",
+  "summary": "Signature Verification bypass in SAML Source Assertion",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-02-12T14:00:18Z",
+  "updated_at": "2026-02-12T14:00:18Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.8.5",
+    "patched_versions": "2025.8.6"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.10.3",
+    "patched_versions": "2025.10.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.12.3",
+    "patched_versions": "2025.12.4"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-qvxx-mfm6-626f",
+  "cve_id": "CVE-2026-25227",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-qvxx-mfm6-626f",
+  "summary": "Authenticated Remote Code Execution via Policy/Property Mapping test endpoint",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2026-02-12T14:00:26Z",
+  "updated_at": "2026-02-12T14:00:26Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": ">= 2021.3.1, < 2025.8.6",
+    "patched_versions": "2025.8.6"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": ">= 2021.3.1, < 2025.10.4",
+    "patched_versions": "2025.10.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": ">= 2021.3.1, < 2025.12.4",
+    "patched_versions": "2025.12.4"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-fj56-5763-j8pp",
+  "cve_id": "CVE-2026-25748",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-fj56-5763-j8pp",
+  "summary": "Forward authentication bypass with malformed session cookie on Traefik and Caddy",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2026-02-12T14:00:22Z",
+  "updated_at": "2026-02-12T14:00:22Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.10.3",
+    "patched_versions": "2025.10.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.12.3",
+    "patched_versions": "2025.12.4"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-ch7q-53v8-73pc",
+  "cve_id": "CVE-2025-64708",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-ch7q-53v8-73pc",
+  "summary": "Invitation expiry is delayed by at least 5 minutes",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2025-11-19T13:01:22Z",
+  "updated_at": "2025-11-19T13:01:22Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.10.1",
+    "patched_versions": "2025.10.2"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.8.4",
+    "patched_versions": "2025.8.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-xr73-jq5p-ch8r",
+  "cve_id": "CVE-2025-64521",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-xr73-jq5p-ch8r",
+  "summary": "Deactivated service account can authenticate to OAuth",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2025-11-19T13:01:14Z",
+  "updated_at": "2025-11-19T13:01:14Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.10.1",
+    "patched_versions": "2025.10.2"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2025.8.4",
+    "patched_versions": "2025.8.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-9g4j-v8w5-7x42",
+  "cve_id": "CVE-2025-53942",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-9g4j-v8w5-7x42",
+  "summary": "Insufficient check for account active status when authenticating with OAuth/SAML Sources",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2025-07-22T12:26:57Z",
+  "updated_at": "2025-07-22T12:26:57Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2025.6.4",
+    "patched_versions": "2025.6.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2025.4.4",
+    "patched_versions": "2025.4.4"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-wr3v-9p2c-chx7",
+  "cve_id": "CVE-2025-52553",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-wr3v-9p2c-chx7",
+  "summary": "Insufficient Session verification for Remote Access Control endpoint access",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2025-06-27T13:27:00Z",
+  "updated_at": "2025-06-27T13:27:00Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2025.6.3",
+    "patched_versions": "2025.6.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2025.4.3",
+    "patched_versions": "2025.4.3"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-p6p8-f853-9g2p",
+  "cve_id": "CVE-2025-29928",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-p6p8-f853-9g2p",
+  "summary": "Deletion of sessions did not revoke sessions when using database session storage",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2025-03-28T13:00:54Z",
+  "updated_at": "2025-03-28T13:54:43Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2025.2.3",
+    "patched_versions": "2025.2.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.12.4",
+    "patched_versions": "2024.12.4"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-2xrw-5f2x-m56j",
+  "cve_id": "CVE-2024-52307",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-2xrw-5f2x-m56j",
+  "summary": "Timing attack due to a lack of constant time comparison for metrics view",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2024-11-21T13:00:03Z",
+  "updated_at": "2024-11-21T13:00:03Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.10.3",
+    "patched_versions": "2024.10.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.8.5",
+    "patched_versions": "2024.8.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-3q5w-6m3x-64gj",
+  "cve_id": "CVE-2024-52289",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-3q5w-6m3x-64gj",
+  "summary": "Insecure default configuration for OAuth2 Redirect URIs",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2024-11-21T13:00:07Z",
+  "updated_at": "2024-11-21T13:00:07Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.10.3",
+    "patched_versions": "2024.10.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.8.5",
+    "patched_versions": "2024.8.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-v6m7-8j37-8f4v",
+  "cve_id": "CVE-2024-52287",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-v6m7-8j37-8f4v",
+  "summary": "Insufficient validation of OAuth scopes for client_credentials and device_code grants",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2024-11-21T13:00:11Z",
+  "updated_at": "2024-11-21T13:00:11Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.10.3",
+    "patched_versions": "2024.10.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.8.5",
+    "patched_versions": "2024.8.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-7jxf-mmg9-9hg7",
+  "cve_id": "CVE-2024-47070",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-7jxf-mmg9-9hg7",
+  "summary": "Password authentication bypass via X-Forwarded-For HTTP header",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2024-09-27T14:44:14Z",
+  "updated_at": "2024-09-27T14:44:14Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2024.8.2",
+    "patched_versions": "2024.8.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2024.6.4",
+    "patched_versions": "2024.6.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-8gfm-pr6x-pfh9",
+  "cve_id": "CVE-2024-47077",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-8gfm-pr6x-pfh9",
+  "summary": "Insufficient cross-provider token validation during introspection",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2024-09-27T14:44:08Z",
+  "updated_at": "2024-09-27T14:44:08Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2024.6.4",
+    "patched_versions": "2024.6.5"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2024.8.2",
+    "patched_versions": "2024.8.3"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-qxqc-27pr-wgc8",
+  "cve_id": "CVE-2024-42490",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-qxqc-27pr-wgc8",
+  "summary": "Insufficient Authorization for several API endpoints",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2024-08-22T15:00:22Z",
+  "updated_at": "2024-08-22T15:00:22Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.6.4",
+    "patched_versions": "2024.6.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.4.4",
+    "patched_versions": "2024.4.4"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-jq3m-37m7-gp45",
+  "cve_id": "CVE-2024-38371",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-jq3m-37m7-gp45",
+  "summary": "Insufficient access control for OAuth2 Device Code flow",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2024-06-26T09:00:22Z",
+  "updated_at": "2024-06-26T09:00:22Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.6.0",
+    "patched_versions": "2024.6.0"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.4.3",
+    "patched_versions": "2024.4.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.2.4",
+    "patched_versions": "2024.2.4"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-c78c-2r9w-p7x4",
+  "cve_id": "CVE-2024-37905",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-c78c-2r9w-p7x4",
+  "summary": "Improper Authorization for Token modification",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2024-06-26T09:00:18Z",
+  "updated_at": "2024-06-26T09:00:18Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.6.0",
+    "patched_versions": "2024.6.0"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.4.2",
+    "patched_versions": "2024.4.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2024.2.4",
+    "patched_versions": "2024.2.4"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-mrx3-gxjx-hjqj",
+  "cve_id": "CVE-2024-23647",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-mrx3-gxjx-hjqj",
+  "summary": "PKCE downgrade attack in authentik",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2024-01-29T16:01:01Z",
+  "updated_at": "2024-01-29T16:20:16Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2023.10.6",
+    "patched_versions": "2023.10.7"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2023.8.6",
+    "patched_versions": "2023.8.7"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rjpr-7w8c-gv3j",
+  "cve_id": "CVE-2024-21637",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-rjpr-7w8c-gv3j",
+  "summary": "XSS in Authentik via JavaScript-URI as Redirect URI and form_post Response Mode",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2024-01-09T17:00:51Z",
+  "updated_at": "2024-01-09T17:00:51Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2023.10.5",
+    "patched_versions": "2023.10.6"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2023.8.5",
+    "patched_versions": "2023.8.6"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-fm34-v8xq-f2c3",
+  "cve_id": "CVE-2023-48228",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-fm34-v8xq-f2c3",
+  "summary": "OAuth2: Insufficient PKCE check",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2023-11-21T17:00:05Z",
+  "updated_at": "2023-11-21T17:00:05Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2023.10.3",
+    "patched_versions": "2023.10.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2023.8.4",
+    "patched_versions": "2023.8.5"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-rjvp-29xq-f62w",
+  "cve_id": "CVE-2023-46249",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-rjvp-29xq-f62w",
+  "summary": "Potential Installation takeover when default admin user is deleted",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2023-10-28T19:00:24Z",
+  "updated_at": "2023-10-30T13:36:04Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2023.8.3",
+    "patched_versions": "2023.8.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2023.10.1",
+    "patched_versions": "2023.10.2"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-vmf9-6pcv-xr87",
+  "cve_id": "CVE-2023-39522",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-vmf9-6pcv-xr87",
+  "summary": "Username enumeration attack",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2023-08-29T16:57:27Z",
+  "updated_at": "2023-08-29T16:57:27Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2023.6.1",
+    "patched_versions": "2023.6.2"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "<= 2023.5.5",
+    "patched_versions": "2023.5.6"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-cmxp-jcw7-jjjv",
+  "cve_id": "CVE-2023-36456",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-cmxp-jcw7-jjjv",
+  "summary": "Lack of Proxy IP headers validation",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2023-07-06T16:16:57Z",
+  "updated_at": "2023-07-06T16:16:57Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2023.5.4",
+    "patched_versions": "2023.5.5"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2023.4.2",
+    "patched_versions": "2023.4.3"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-3xf5-pqvf-rqq3",
+  "cve_id": "CVE-2023-26481",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-3xf5-pqvf-rqq3",
+  "summary": "Insufficient user check in FlowTokens by Email stage",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2023-03-02T19:35:22Z",
+  "updated_at": "2023-03-02T19:35:22Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2023.2.3",
+    "patched_versions": "2023.2.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2023.1.3",
+    "patched_versions": "2023.1.3"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2022.12.2",
+    "patched_versions": "2022.12.3"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-hv8r-6w7p-mpc5",
+  "cve_id": "CVE-2022-46172",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-hv8r-6w7p-mpc5",
+  "summary": "Existing Authenticated Users can Create Arbitrary Accounts",
+  "severity": "medium",
+  "state": "published",
+  "published_at": "2022-12-23T14:14:10Z",
+  "updated_at": "2022-12-23T14:14:10Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2022.11.3",
+    "patched_versions": "2022.11.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2022.10.3",
+    "patched_versions": "2022.10.4"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-9qwp-jf7p-vr7h",
+  "cve_id": "CVE-2022-23555",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-9qwp-jf7p-vr7h",
+  "summary": "Token reuse in invitation URLs leads to access control bypass via the use of a different enrollment flow",
+  "severity": "critical",
+  "state": "published",
+  "published_at": "2022-12-23T14:14:14Z",
+  "updated_at": "2022-12-23T14:14:14Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2022.11.3",
+    "patched_versions": "2022.11.4"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2022.10.3",
+    "patched_versions": "2022.10.4"
+   }
+  ]
+ },
+ {
+  "ghsa_id": "GHSA-mjfw-54m5-fvjf",
+  "cve_id": "CVE-2022-46145",
+  "html_url": "https://github.com/goauthentik/authentik/security/advisories/GHSA-mjfw-54m5-fvjf",
+  "summary": "Unauthorized user creation and potential account takeover",
+  "severity": "high",
+  "state": "published",
+  "published_at": "2022-12-02T15:03:38Z",
+  "updated_at": "2022-12-02T15:03:38Z",
+  "withdrawn_at": null,
+  "vulnerabilities": [
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2022.11.2",
+    "patched_versions": "2022.11.2"
+   },
+   {
+    "package": {
+     "ecosystem": "",
+     "name": "authentik"
+    },
+    "vulnerable_version_range": "< 2022.10.2",
+    "patched_versions": "2022.10.2"
+   }
+  ]
+ }
+]

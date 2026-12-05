@@ -24,14 +24,12 @@ use serde_json::{json, Value};
 use tempfile::TempDir;
 use tokio_util::sync::CancellationToken;
 use updates_engine::{
-    check::Advisories,
+    check::{Advised, Advisories, AdvisoryQuery},
     clock::{Jitter, ManualClock, Timestamp},
     config::EngineConfig,
     http::{Http, HttpOptions, Recorded},
-    inventory::Component,
-    store::{Advisory, Detail, Offer, Severity, Slot, Store},
-    testing::{image, Answers},
-    versions::Change,
+    store::{Severity, Store},
+    testing::{advisory, image, Answers, ListedAdvisories},
     Engine, LookupError,
 };
 use wiremock::{matchers::path_regex, Mock, ResponseTemplate};
@@ -88,55 +86,30 @@ pub fn pin(id: &str, repo: &str, tag: &str, digests: &HashMap<String, String>) -
 }
 
 /// Advisories a test sets: for components whose image ends in `name`, an advisory fixed in
-/// `fixed` (installable when the check offered that tag).
+/// `fixed` (installable when the check offered that tag), judged as the real source judges.
 #[derive(Clone, Default)]
-pub struct FakeAdvisories(Arc<Mutex<Vec<(String, String, Severity)>>>);
+pub struct FakeAdvisories(pub ListedAdvisories);
 
 impl FakeAdvisories {
     pub fn add(&self, name: &str, fixed: &str, severity: Severity) {
-        self.0
-            .lock()
-            .unwrap()
-            .push((name.to_owned(), fixed.to_owned(), severity));
+        self.0.add_advisory(
+            name,
+            advisory(
+                "GHSA-abcd-1234-wxyz",
+                severity,
+                &format!("< {fixed}"),
+                fixed,
+            ),
+        );
     }
 }
 
 impl Advisories for FakeAdvisories {
     fn check<'a>(
         &'a self,
-        component: &'a Component,
-        offers: &'a [Offer],
-    ) -> BoxFuture<'a, Result<Vec<Offer>, LookupError>> {
-        let list = self.0.lock().unwrap().clone();
-        Box::pin(async move {
-            Ok(list
-                .into_iter()
-                .filter(|(name, fixed, _)| {
-                    component.name().ends_with(name.as_str()) && component.version() < fixed.as_str()
-                })
-                .map(|(_, fixed, severity)| Offer {
-                    slot: Slot::Security,
-                    change: Change::Patch,
-                    target: "GHSA-abcd-1234-wxyz".into(),
-                    digest: None,
-                    detail: Detail {
-                        advisory: Some(Advisory {
-                            severity,
-                            url: Some(
-                                "https://github.com/example/app/security/advisories/GHSA-abcd-1234-wxyz"
-                                    .into(),
-                            ),
-                            installable: offers
-                                .iter()
-                                .find(|o| o.target == fixed)
-                                .map(|o| o.target.clone()),
-                            fixed: Some(fixed),
-                        }),
-                        ..Detail::default()
-                    },
-                })
-                .collect())
-        })
+        query: AdvisoryQuery<'a>,
+    ) -> BoxFuture<'a, Result<Advised, LookupError>> {
+        self.0.check(query)
     }
 }
 

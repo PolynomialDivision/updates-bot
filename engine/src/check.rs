@@ -26,8 +26,8 @@ use crate::registry::{ImageName, Manifest, Platform, Registry};
 use crate::sources::{Datasource, Releases, Sources};
 pub use crate::store::Pending;
 use crate::store::{
-    CheckRecord, CheckState, Decision, Detail, Finding, Offer, RoundRow, Slot, SourceSeen,
-    SourceState, StackState, Store, StoreError,
+    AdvisoryOutcome, AdvisoryState, CheckRecord, CheckState, Decision, Detail, Finding, Offer,
+    RoundRow, Slot, SourceSeen, SourceState, StackState, Store, StoreError,
 };
 use crate::versions::{propose, Change};
 
@@ -50,16 +50,44 @@ pub struct Engine {
 
 /// Where security findings come from: given a component and what its check offered, the
 /// advisories that cover its installed version, as [`Slot::Security`] offers (target: the
-/// advisory's id, [`Detail::advisory`] filled). Asked after every successful check; its
-/// failure fails the check, so a security finding only ends on a complete answer.
+/// advisory's id, [`Detail::advisory`] filled), and those that only might. Asked after every
+/// successful check. Its failure does not fail the check: the version check stands, the
+/// security findings stay as they were, and the component says its advisories were not
+/// read ([`AdvisoryState::failure`]).
 ///
-/// The real source (a repository's published advisories) is U4's; tests plug their own.
+/// The real source is [`crate::advisories::GitHubAdvisories`]; tests plug their own.
 pub trait Advisories: Send + Sync {
     fn check<'a>(
         &'a self,
-        component: &'a Component,
-        offers: &'a [Offer],
-    ) -> futures_util::future::BoxFuture<'a, Result<Vec<Offer>, LookupError>>;
+        query: AdvisoryQuery<'a>,
+    ) -> futures_util::future::BoxFuture<'a, Result<Advised, LookupError>>;
+}
+
+/// What an advisory source is asked with.
+#[derive(Clone, Copy)]
+pub struct AdvisoryQuery<'a> {
+    pub component: &'a Component,
+    pub rule: &'a Effective,
+    /// What the check offered: an offer at or past a fixed version makes the fix installable.
+    pub offers: &'a [Offer],
+    /// The source repository the check found (an image's OCI label).
+    pub source: Option<&'a str>,
+}
+
+/// An advisory source's answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Advised {
+    /// This component has no advisories to read.
+    NotAsked,
+    Checked {
+        /// `<owner>/<name>`
+        repository: String,
+        fetched_at: Timestamp,
+        /// Confirmed: [`Slot::Security`] offers.
+        security: Vec<Offer>,
+        possible: Vec<crate::advisories::Assessed>,
+        uncompared: Option<String>,
+    },
 }
 
 /// The registry host whose manifest GETs Docker Hub counts against its pull limit.
@@ -241,10 +269,14 @@ impl Engine {
                 self.store.record_check(&id, &record, clock.now())?;
             }
             if let Outcome::Checked {
-                pending, source, ..
+                pending,
+                source,
+                advisories,
+                ..
             } = &outcome
             {
                 self.store.note_check(&id, source.as_deref(), pending)?;
+                self.store.note_advisories(&id, advisories, clock.now())?;
             }
             outcomes.insert(id, outcome);
         }
@@ -256,17 +288,20 @@ impl Engine {
         let finished_at = clock.now();
         self.store.finish_round(round, finished_at, interrupted)?;
         let requests = requests_between(&counts_before, &self.http.counts());
+        let mut states = self.store.check_states()?;
         let mut components = Vec::new();
         for known in &known {
             let component = &known.component;
             let rule = self.rules.resolve(component.rule_name());
             let outcome = outcomes.get(&component.id);
-            components.push(ComponentReport::new(
+            let mut report = ComponentReport::new(
                 known,
                 &rule,
                 outcome,
                 self.store.open_findings(Some(&component.id))?,
-            ));
+            );
+            report.advisories = states.remove(&component.id).and_then(|s| s.advisories);
+            components.push(report);
         }
         let mut outages: BTreeMap<String, OutageReport> = BTreeMap::new();
         for outcome in outcomes.values() {
@@ -420,9 +455,13 @@ fn reached(component: &Component, rule: &Effective, finding: &Finding) -> bool {
             else {
                 return false;
             };
+            // the advisory's numbers against the tag's application version
             let scheme = &rule.policy.scheme;
-            match (scheme.parse(component.version()), scheme.parse(fixed)) {
-                (Some(now), Some(fixed)) => scheme.compare(&now, &fixed).is_ge(),
+            let now = scheme
+                .app_version(component.version())
+                .and_then(crate::ranges::AppVersion::new);
+            match (now, crate::ranges::AppVersion::parse(fixed)) {
+                (Some(now), Some(fixed)) => now.cmp_installed(&fixed).is_some_and(|o| o.is_ge()),
                 _ => false,
             }
         }
@@ -456,6 +495,7 @@ enum Outcome {
         offers: Vec<Offer>,
         pending: Vec<Pending>,
         source: Option<String>,
+        advisories: AdvisoryOutcome,
     },
     Failed(LookupError),
     NotChecked(String),
@@ -466,6 +506,11 @@ enum Outcome {
 impl Outcome {
     fn record(&self) -> Option<CheckRecord> {
         match self {
+            Outcome::Checked {
+                offers,
+                advisories: AdvisoryOutcome::Failed(_),
+                ..
+            } => Some(CheckRecord::WithoutAdvisories(offers.clone())),
             Outcome::Checked { offers, .. } => Some(CheckRecord::Success(offers.clone())),
             Outcome::Failed(LookupError::Outage { host, reason }) => Some(CheckRecord::Failure {
                 outage: true,
@@ -551,16 +596,46 @@ async fn check(ctx: &Ctx, component: &Component, rule: &Effective) -> Outcome {
         Ok(checked) => checked,
         Err(error) => return Outcome::Failed(error),
     };
-    if let Some(advisories) = &ctx.advisories {
-        match advisories.check(component, &offers).await {
-            Ok(found) => offers.extend(found.into_iter().filter(|o| o.slot == Slot::Security)),
-            Err(error) => return Outcome::Failed(error),
+    let advisories = match &ctx.advisories {
+        None => AdvisoryOutcome::NotAsked,
+        Some(advisories) => {
+            let query = AdvisoryQuery {
+                component,
+                rule,
+                offers: &offers,
+                source: source.as_deref(),
+            };
+            match advisories.check(query).await {
+                Ok(Advised::NotAsked) => AdvisoryOutcome::NotAsked,
+                Ok(Advised::Checked {
+                    repository,
+                    fetched_at,
+                    security,
+                    possible,
+                    uncompared,
+                }) => {
+                    offers.extend(security.into_iter().filter(|o| o.slot == Slot::Security));
+                    AdvisoryOutcome::Checked(AdvisoryState {
+                        repository: Some(repository),
+                        read_at: Some(fetched_at),
+                        possible,
+                        uncompared,
+                        failure: None,
+                        failing_since: None,
+                    })
+                }
+                Err(error) => {
+                    tracing::info!(component = %component.id, "advisories not read: {error}");
+                    AdvisoryOutcome::Failed(error.to_string())
+                }
+            }
         }
-    }
+    };
     Outcome::Checked {
         offers,
         pending,
         source,
+        advisories,
     }
 }
 
@@ -610,21 +685,30 @@ async fn check_image(
         if let Some(pinned) = pinned {
             match rebuild(ctx, &image, tag, pinned).await? {
                 Rebuild::None => {}
-                Rebuild::Offer(offer) => offers.insert(0, offer),
+                Rebuild::Offer(offer) => offers.insert(0, *offer),
                 Rebuild::Pending(p) => pending.push(p),
             }
         }
     }
+    // advisories need the source unless a rule names theirs
+    let for_advisories = ctx.advisories.is_some() && rule.advisories.is_none();
     let source = match &rule.source_repository {
         Some(source) => Some(source.clone()),
-        // the installed image's label: two manifest GETs once per pin, so only when needed
-        None if !offers.is_empty() => installed_source(ctx, &image, tag, pinned).await,
+        // the installed image's label: two manifest GETs once per pin (kept by digest), so
+        // only when needed
+        None if !offers.is_empty() || for_advisories => {
+            installed_source(ctx, &image, tag, pinned).await
+        }
         None => None,
     };
-    if let Some(source) = &source {
+    // release notes only for something offered (the label may be read for advisories)
+    if let Some(source) = source.as_ref().filter(|_| !offers.is_empty()) {
         if let Some(datasource) = Datasource::for_repository(source) {
             match ctx.sources.releases(&datasource).await {
-                Ok(releases) => decorate(&mut offers, &releases),
+                Ok(releases) => {
+                    decorate(&mut offers, &releases);
+                    security_notes(ctx, &mut offers, &releases, rule).await;
+                }
                 Err(e) => tracing::debug!(%source, "no release notes: {e}"),
             }
         }
@@ -634,7 +718,7 @@ async fn check_image(
 
 enum Rebuild {
     None,
-    Offer(Offer),
+    Offer(Box<Offer>),
     Pending(Pending),
 }
 
@@ -668,13 +752,13 @@ async fn rebuild(
             ),
         }),
         (Some(installed), Some(now)) if installed == now => Rebuild::None,
-        (_, Some(_)) => Rebuild::Offer(Offer {
+        (_, Some(_)) => Rebuild::Offer(Box::new(Offer {
             slot: Slot::Rebuild,
             change: Change::Rebuild,
             target: tag.to_owned(),
             digest: Some(head.digest),
             detail: Detail::default(),
-        }),
+        })),
     })
 }
 
@@ -715,6 +799,29 @@ fn decorate(offers: &mut [Offer], releases: &Releases) {
         if let Some(release) = releases.find(&offer.target) {
             offer.detail.notes = release.url.clone();
             offer.detail.published = release.published.clone();
+        }
+    }
+}
+
+/// Mark the updates whose release notes match the rule's `security_notes`: the notes in
+/// the release, or the file it links to on its own host (Forgejo's). Notes that cannot be
+/// read mark nothing.
+async fn security_notes(ctx: &Ctx, offers: &mut [Offer], releases: &Releases, rule: &Effective) {
+    let Some(pattern) = &rule.security_notes else {
+        return;
+    };
+    for offer in offers.iter_mut().filter(|o| o.slot != Slot::Rebuild) {
+        let Some(release) = releases.find(&offer.target) else {
+            continue;
+        };
+        let Some(body) = &release.body else { continue };
+        if pattern.is_match(body) {
+            offer.detail.security_fixes = true;
+            continue;
+        }
+        let Some(url) = &release.url else { continue };
+        if let Some(notes) = ctx.sources.linked_notes(url, body).await {
+            offer.detail.security_fixes = pattern.is_match(&notes);
         }
     }
 }
@@ -1009,6 +1116,10 @@ pub struct ComponentReport {
     /// The last successful check (in a [`Snapshot`]; a round's report leaves it out).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub checked_at: Option<Timestamp>,
+    /// Where its advisories come from, what only might concern it, and whether the last
+    /// read failed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub advisories: Option<AdvisoryState>,
 }
 
 /// A component's state after the round.
@@ -1056,6 +1167,7 @@ impl ComponentReport {
                 offers: Vec::new(),
                 pending: check.pending.clone(),
                 source: check.source.clone(),
+                advisories: AdvisoryOutcome::NotAsked,
             })
         } else {
             Some(Outcome::NotChecked("not checked yet".into()))
@@ -1068,6 +1180,7 @@ impl ComponentReport {
             report.source = check.source;
         }
         report.checked_at = check.last_success;
+        report.advisories = check.advisories;
         report
     }
 
@@ -1083,6 +1196,7 @@ impl ComponentReport {
                 offers,
                 pending,
                 source,
+                ..
             }) => (
                 if offers.is_empty() {
                     Status::Current
@@ -1159,6 +1273,7 @@ impl ComponentReport {
             group: rule.group.clone(),
             notes: rule.notes.clone(),
             checked_at: None,
+            advisories: None,
         }
     }
 }

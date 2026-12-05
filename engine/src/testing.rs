@@ -283,3 +283,121 @@ pub fn image_index(platforms: &[(&str, &str, String)]) -> Vec<u8> {
         .to_string()
         .into_bytes()
 }
+
+/// An advisory source with a list a test sets, judged as the real one judges a repository's
+/// list ([`crate::advisories::advised`]): for components whose name ends in a key, that
+/// key's advisories. [`fail`](Self::fail) makes every read fail until cleared.
+#[derive(Clone, Default)]
+pub struct ListedAdvisories {
+    lists: std::sync::Arc<std::sync::Mutex<Vec<(String, crate::advisories::RepoAdvisory)>>>,
+    failure: std::sync::Arc<std::sync::Mutex<Option<crate::LookupError>>>,
+}
+
+impl ListedAdvisories {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// An advisory for `name` ("org/app"): every version below `fixed` (as `< fixed`), fixed
+    /// in `fixed`. Its id: GHSA-test-NNNN, counted per source.
+    pub fn add(&self, name: &str, fixed: &str, severity: crate::store::Severity) {
+        let mut lists = self.lists.lock().unwrap();
+        let id = format!("GHSA-test-{:04}", lists.len() + 1);
+        lists.push((
+            name.to_owned(),
+            advisory(&id, severity, &format!("< {fixed}"), fixed),
+        ));
+    }
+
+    /// An advisory as GitHub lists it, for `name`.
+    pub fn add_advisory(&self, name: &str, advisory: crate::advisories::RepoAdvisory) {
+        self.lists.lock().unwrap().push((name.to_owned(), advisory));
+    }
+
+    /// Withdraw every advisory of this id.
+    pub fn withdraw(&self, id: &str) {
+        for (_, a) in self.lists.lock().unwrap().iter_mut() {
+            if a.ghsa_id == id {
+                a.withdrawn_at = Some("2026-12-05T00:00:00Z".into());
+            }
+        }
+    }
+
+    pub fn fail(&self, error: Option<crate::LookupError>) {
+        *self.failure.lock().unwrap() = error;
+    }
+}
+
+/// A published advisory of `example/app` with one entry (no package name).
+pub fn advisory(
+    id: &str,
+    severity: crate::store::Severity,
+    range: &str,
+    patched: &str,
+) -> crate::advisories::RepoAdvisory {
+    use crate::advisories::{Package, RepoAdvisory, Vulnerability};
+    RepoAdvisory {
+        ghsa_id: id.to_owned(),
+        cve_id: None,
+        html_url: Some(format!(
+            "https://github.com/example/app/security/advisories/{id}"
+        )),
+        summary: Some(format!("A test advisory ({id})")),
+        severity: match severity {
+            crate::store::Severity::Unknown => None,
+            crate::store::Severity::Moderate => Some("medium".into()),
+            other => Some(other.as_str().to_owned()),
+        },
+        state: Some("published".into()),
+        published_at: Some("2026-12-01T00:00:00Z".into()),
+        withdrawn_at: None,
+        vulnerabilities: vec![Vulnerability {
+            package: Some(Package {
+                ecosystem: Some(String::new()),
+                name: Some("app".into()),
+            }),
+            vulnerable_version_range: Some(range.to_owned()),
+            patched_versions: Some(patched.to_owned()),
+        }],
+    }
+}
+
+impl crate::check::Advisories for ListedAdvisories {
+    fn check<'a>(
+        &'a self,
+        query: crate::check::AdvisoryQuery<'a>,
+    ) -> futures_util::future::BoxFuture<'a, Result<crate::check::Advised, crate::LookupError>>
+    {
+        Box::pin(async move {
+            if let Some(error) = self.failure.lock().unwrap().clone() {
+                return Err(error);
+            }
+            let advisories: Vec<_> = self
+                .lists
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|(name, _)| query.component.name().ends_with(name.as_str()))
+                .map(|(_, a)| a.clone())
+                .collect();
+            if advisories.is_empty() {
+                return Ok(crate::check::Advised::NotAsked);
+            }
+            let repo = crate::config::GitHubRepo {
+                owner: "example".into(),
+                name: "app".into(),
+            };
+            let list = crate::advisories::AdvisoryList {
+                repository: "example/app".into(),
+                fetched_at: 0,
+                advisories,
+            };
+            Ok(crate::advisories::advised(
+                &query,
+                &list,
+                &repo,
+                crate::store::Severity::High,
+            ))
+        })
+    }
+}

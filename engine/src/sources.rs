@@ -103,6 +103,8 @@ pub struct Release {
     pub url: Option<String>,
     /// RFC 3339
     pub published: Option<String>,
+    /// The notes' text, where the list carries it (GitHub and Forgejo releases).
+    pub body: Option<String>,
 }
 
 /// A source's releases, and the version it calls the latest (npm's dist-tag).
@@ -260,6 +262,7 @@ impl Sources {
                 url: Some(format!("{}/releases/tag/{}", repo.url(), t.name)),
                 version: t.name,
                 published: None,
+                body: None,
             }));
         }
         Ok(Releases {
@@ -276,6 +279,8 @@ impl Sources {
             published_at: Option<String>,
             #[serde(default)]
             draft: bool,
+            #[serde(default)]
+            body: Option<String>,
         }
         let first = format!(
             "{GITHUB_API}/repos/{}/{}/releases?per_page=100",
@@ -297,6 +302,7 @@ impl Sources {
                     version: r.tag_name,
                     url: r.html_url,
                     published: r.published_at,
+                    body: r.body,
                 })
                 .collect(),
             latest: None,
@@ -316,6 +322,8 @@ impl Sources {
             published_at: Option<String>,
             #[serde(default)]
             draft: bool,
+            #[serde(default)]
+            body: Option<String>,
         }
         let url = format!("https://{host}/api/v1/repos/{owner}/{name}/releases?limit=50");
         let (body, _) = self
@@ -332,6 +340,7 @@ impl Sources {
                     version: r.tag_name,
                     url: r.html_url,
                     published: r.published_at,
+                    body: r.body,
                 })
                 .collect(),
             latest: None,
@@ -366,10 +375,43 @@ impl Sources {
                     version: v.clone(),
                     url: Some(format!("https://www.npmjs.com/package/{name}/v/{v}")),
                     published: None,
+                    body: None,
                 })
                 .collect(),
             latest: packument.dist_tags.get("latest").cloned(),
         })
+    }
+
+    /// The published security advisories of a repository, every page (a hundred each;
+    /// Nextcloud's had three on 2026-12-05). Withdrawn ones are not in it.
+    pub async fn advisories(&self, repo: &GitHubRepo) -> Result<Vec<Vec<u8>>, LookupError> {
+        let url = format!(
+            "{GITHUB_API}/repos/{}/{}/security-advisories?state=published&per_page=100",
+            repo.owner, repo.name
+        );
+        self.github_pages(&url, &format!("{}/security", repo.url()))
+            .await
+    }
+
+    /// A release's notes where the release only links to them: Forgejo's releases say "See
+    /// https://codeberg.org/forgejo/forgejo/src/branch/forgejo/release-notes-published/17.0.2.md"
+    /// (2026-12-05), the file on the same host as the release. Its raw text, at most 1 MiB.
+    pub async fn linked_notes(&self, release_url: &str, body: &str) -> Option<String> {
+        let host = crate::http::host_of(release_url);
+        let link = body
+            .split_whitespace()
+            .find(|w| w.starts_with(&format!("https://{host}/")) && w.ends_with(".md"))?;
+        let raw = link.replacen("/src/", "/raw/", 1);
+        match self
+            .conditional(&raw, "text/plain", 1024 * 1024, false)
+            .await
+        {
+            Ok((text, _)) => String::from_utf8(text).ok(),
+            Err(e) => {
+                tracing::debug!(%raw, "release notes not read: {e}");
+                None
+            }
+        }
     }
 
     /// Every page of a GitHub list, following `Link: rel="next"` on api.github.com.
