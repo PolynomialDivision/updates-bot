@@ -961,3 +961,91 @@ async fn the_label_names_the_repository_a_rule_can_turn_it_off() {
     assert!(c.advisories.is_none());
     assert_eq!(advisory_reads(&recorded), 0);
 }
+
+#[tokio::test]
+async fn release_notes_that_name_security_fixes_mark_the_update() {
+    let round = |rules: &str, answers: Answers| {
+        let h = Harness::new(rules);
+        let (answers, pushed) = {
+            let (registry_answers, pushed) = registry(&["1.0", "1.1"]);
+            (registry_answers.route_all(answers), pushed)
+        };
+        h.stack(
+            "web",
+            json!([image("web/app", NAME, "1.0", &pushed["1.0"].index)]),
+        );
+        async move {
+            let engine = h.engine(Arc::new(answers.recorded()));
+            let report = engine
+                .round(&h.software(), &CancellationToken::new())
+                .await
+                .unwrap();
+            let c = component(&report, "web/app");
+            c.offers
+                .iter()
+                .filter(|o| o.target == "1.1")
+                .map(|o| o.detail.security_fixes)
+                .collect::<Vec<_>>()
+        }
+    };
+    let github = |body: &str| {
+        Answers::new().route(
+            Route::new(
+                Method::Get,
+                "https://api.github.com/repos/example/app/releases?per_page=100",
+                200,
+            )
+            .header("content-type", "application/json")
+            .body(
+                json!([{"tag_name": "1.1", "html_url": "https://github.com/example/app/releases/tag/1.1", "body": body}])
+                    .to_string(),
+            ),
+        )
+    };
+    let rule =
+        "[[rules]]\nmatch = [\"registry.example/org/app\"]\nsecurity_notes = '^## Security'\n";
+    // in the release's own text
+    assert_eq!(
+        round(rule, github("Fixes\n\n## Security\n- a fix\n")).await,
+        [true]
+    );
+    assert_eq!(
+        round(rule, github("Fixes\n- not ## Security\n")).await,
+        [false]
+    );
+    // no rule: nothing marked
+    assert_eq!(round("", github("## Security\n")).await, [false]);
+
+    // Forgejo: the release links to its notes on the same host (as 17.0.2 does)
+    let forgejo = "[[rules]]\nmatch = [\"registry.example/org/app\"]\nsource_repository = \"https://codeberg.org/forgejo/forgejo\"\nsecurity_notes = '^- Security bug fixes'\n";
+    let notes =
+        "https://codeberg.org/forgejo/forgejo/src/branch/forgejo/release-notes-published/1.1.md";
+    let codeberg = |text: &str| {
+        Answers::new()
+            .route(
+                Route::new(
+                    Method::Get,
+                    "https://codeberg.org/api/v1/repos/forgejo/forgejo/releases?limit=50",
+                    200,
+                )
+                .header("content-type", "application/json")
+                .body(
+                    json!([{"tag_name": "1.1", "html_url": "https://codeberg.org/forgejo/forgejo/releases/tag/1.1", "body": format!("See {notes}")}])
+                        .to_string(),
+                ),
+            )
+            .route(
+                Route::new(Method::Get, &notes.replacen("/src/", "/raw/", 1), 200)
+                    .header("content-type", "text/plain")
+                    .body(text.to_owned()),
+            )
+    };
+    assert_eq!(
+        round(forgejo, codeberg("## 1.1\n- Security bug fixes\n  - one\n")).await,
+        [true]
+    );
+    assert_eq!(
+        round(forgejo, codeberg("## 1.1\n- Bug fixes\n")).await,
+        [false]
+    );
+}
