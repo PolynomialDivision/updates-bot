@@ -82,6 +82,7 @@ fn snapshot(components: Vec<ComponentReport>) -> Snapshot {
         }),
         last_complete: None,
         decisions: Vec::new(),
+        away: Vec::new(),
     }
 }
 
@@ -210,7 +211,11 @@ fn shown(message: &mxbot_common::format::Message) -> String {
 fn reports_of_a_house() {
     let snapshot = house();
     // grafana and jitsi are new since the last report
-    let board = Board::of(&snapshot, &told(&snapshot, &[1, 2, 3, 4, 6, 10, 11, 12, 13, 30]), T0);
+    let board = Board::of(
+        &snapshot,
+        &told(&snapshot, &[1, 2, 3, 4, 6, 10, 11, 12, 13, 30]),
+        T0,
+    );
     insta::assert_snapshot!(
         "report_weekly",
         shown(&messages::report(&board, Heading::Weekly))
@@ -220,7 +225,11 @@ fn reports_of_a_house() {
         "report_first",
         shown(&messages::report(&first, Heading::First))
     );
-    let all = Board::of(&snapshot, &told(&snapshot, &(0..40).collect::<Vec<_>>()), T0);
+    let all = Board::of(
+        &snapshot,
+        &told(&snapshot, &(0..40).collect::<Vec<_>>()),
+        T0,
+    );
     insta::assert_snapshot!(
         "report_reminder",
         shown(&messages::report(&all, Heading::Reminder))

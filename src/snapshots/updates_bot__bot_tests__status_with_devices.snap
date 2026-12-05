@@ -1,0 +1,34 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ALICE, \"!updates status\").await"
+---
+msgtype: m.notice
+--- body
+**Status**  
+Last round 2026-12-04 16:00 · next about 2026-12-04 22:00  
+11 components: 1 current, 7 update, 1 upgrade, 2 not checked
+
+**Sources**
+- api.github.com ok
+- prometheus.test ok
+- releases.unraid.net ok
+
+**Not checked** (2)
+- host/switches/sw-1, host/switches/sw-2: The vendor publishes no machine-readable firmware list.
+
+Away (kept 30 days): host/unifi/ap-8 since 2026-12-04
+--- html
+<p><strong>Status</strong><br />
+Last round 2026-12-04 16:00 · next about 2026-12-04 22:00<br />
+11 components: 1 current, 7 update, 1 upgrade, 2 not checked</p>
+<p><strong>Sources</strong></p>
+<ul>
+<li>api.github.com ok</li>
+<li>prometheus.test ok</li>
+<li>releases.unraid.net ok</li>
+</ul>
+<p><strong>Not checked</strong> (2)</p>
+<ul>
+<li>host/switches/sw-1, host/switches/sw-2: The vendor publishes no machine-readable firmware list.</li>
+</ul>
+<p>Away (kept 30 days): host/unifi/ap-8 since 2026-12-04</p>

@@ -23,6 +23,8 @@ pub enum Section {
     NextRun,
     /// Upgrades: a new series.
     Decision,
+    /// Devices and operating systems (contract 3): updated by hand, not by the update run.
+    ByHand,
     /// Own builds behind their branch.
     Branch,
 }
@@ -215,8 +217,14 @@ impl Line {
             None => finding.detail.notes.clone(),
         }
         .filter(|url| is_link(url));
+        // a device's security fix is still a security line
+        let section = match Section::of(finding.slot) {
+            Section::Security => Section::Security,
+            _ if is_observed(component) => Section::ByHand,
+            other => other,
+        };
         Line {
-            section: Section::of(finding.slot),
+            section,
             name: name.to_owned(),
             installed: clip(&component.installed),
             target: clip(&target),
@@ -237,13 +245,19 @@ impl Line {
     }
 }
 
-/// Unknown, a source down, or not checked for a reason that is not a rule's.
+/// Unknown, a source down, or not checked for a reason that is not a rule's (nor an
+/// observed component's missing source: that is by design).
 pub fn is_unchecked(component: &ComponentReport) -> bool {
     match &component.status {
         Status::Unknown { .. } | Status::Unavailable { .. } => true,
         Status::NotChecked { reason } => reason != "disabled by a rule",
-        Status::Current | Status::Behind => false,
+        Status::Current | Status::Behind | Status::NoSource { .. } => false,
     }
+}
+
+/// A device or operating system (contract 3).
+pub fn is_observed(component: &ComponentReport) -> bool {
+    component.kind == "observed"
 }
 
 /// Image paths whose last part says nothing on its own (`goauthentik/server`): the
@@ -257,6 +271,10 @@ const GENERIC: &[&str] = &[
 pub fn display_name(component: &ComponentReport) -> String {
     if let Some(group) = &component.group {
         return clip(group);
+    }
+    // a device's name is written for people already ("UniFi U6 Lite")
+    if is_observed(component) {
+        return clip(&component.name);
     }
     let last = component
         .name
@@ -348,7 +366,7 @@ pub fn state(component: &ComponentReport) -> &'static str {
     match &component.status {
         Status::Unknown { .. } => "unknown",
         Status::Unavailable { .. } => "unavailable",
-        Status::NotChecked { .. } => "not_checked",
+        Status::NotChecked { .. } | Status::NoSource { .. } => "not_checked",
         Status::Current | Status::Behind => {
             let slots: Vec<Slot> = component.findings.iter().map(|f| f.slot).collect();
             if slots.contains(&Slot::Security) {

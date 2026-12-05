@@ -1,6 +1,7 @@
 //! The configuration file: `[matrix]` and `[security]` as every bot of the fleet has them,
 //! `[updates]` for the bot, and the engine's `[check]`, `[[registries]]` and `[[rules]]`
-//! (contract 2). Every section refuses keys it does not know.
+//! (contract 2), `[prometheus]` and `[[observed]]` (contract 3). Every section refuses keys
+//! it does not know.
 
 use std::{path::PathBuf, time::Duration};
 
@@ -12,7 +13,10 @@ use mxbot_common::{
     matrix_sdk::ruma::OwnedRoomId,
 };
 use serde::Deserialize;
-use updates_engine::config::{CheckConfig, EngineConfig, RegistryLogin, RuleConfig, Rules};
+use updates_engine::{
+    config::{CheckConfig, EngineConfig, RegistryLogin, RuleConfig, Rules},
+    observed::{ObservedConfig, PrometheusConfig},
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -28,6 +32,9 @@ pub struct Config {
     pub registries: Vec<RegistryLogin>,
     #[serde(default)]
     pub rules: Vec<RuleConfig>,
+    pub prometheus: Option<PrometheusConfig>,
+    #[serde(default)]
+    pub observed: Vec<ObservedConfig>,
 }
 
 /// `[updates]`
@@ -182,6 +189,8 @@ impl Config {
             check: self.check.clone(),
             rules: self.rules.clone(),
             registries: self.registries.clone(),
+            prometheus: self.prometheus.clone(),
+            observed: self.observed.clone(),
         }
         .compile()
         .map_err(|errors| {

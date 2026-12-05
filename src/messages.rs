@@ -31,10 +31,11 @@ pub enum Heading {
     Now,
 }
 
-const SECTIONS: [(Section, &str); 3] = [
+const SECTIONS: [(Section, &str); 4] = [
     (Section::Security, "Security"),
     (Section::NextRun, "With the next update run"),
     (Section::Decision, "Needs a decision"),
+    (Section::ByHand, "By hand"),
 ];
 
 pub fn report(board: &Board, heading: Heading) -> Message {
@@ -115,15 +116,16 @@ fn report_text(board: &Board, heading: Heading) -> Text {
 
 /// How many lines of each section a report shows: every security line, then at least a few
 /// of each other section, then more in order, within [`MAX_LINES`] (titles count).
-fn shares(board: &Board, heading: Heading) -> [usize; 3] {
+fn shares(board: &Board, heading: Heading) -> [usize; SECTIONS.len()] {
     let sizes = SECTIONS.map(|(section, _)| board.in_section(section).len());
     if heading == Heading::Now {
         return sizes;
     }
     let titles = sizes.iter().filter(|n| **n > 0).count();
-    let mut shown = [sizes[0], sizes[1].min(3), sizes[2].min(3)];
+    let mut shown = sizes.map(|n| n.min(3));
+    shown[0] = sizes[0];
     let mut left = MAX_LINES.saturating_sub(titles + shown.iter().sum::<usize>());
-    for n in 1..3 {
+    for n in 1..SECTIONS.len() {
         let more = (sizes[n] - shown[n]).min(left);
         shown[n] += more;
         left -= more;
@@ -143,9 +145,20 @@ fn commits(commits: Option<u64>, diverged: bool) -> String {
     text
 }
 
-/// One release line: `name installed → target · what · [link] · ×n · new`.
+/// One release line: `name installed → target · what · [link] · ×n · new`; a device's flag:
+/// `name installed ×n · firmware update available · new`.
 fn item(mut text: Text, line: &Line, mark_new: bool) -> Text {
     text = text.push(format!("{} {}", line.name, line.installed));
+    if line.change == Change::Flag && line.slot != Slot::Security {
+        if line.components.len() > 1 {
+            text = text.push(format!(" ×{}", line.components.len()));
+        }
+        text = text.push(" · firmware update available");
+        if mark_new && line.new {
+            text = text.push(" · new");
+        }
+        return text;
+    }
     match line.slot {
         Slot::Rebuild => text = text.push(" · rebuilt"),
         Slot::Security => {
@@ -253,6 +266,9 @@ pub fn component(
         let hidden = snapshot.decisions.iter().any(|d| d.hides(f, now));
         text = match f.slot {
             Slot::Rebuild => text.push("Rebuilt under the same tag"),
+            Slot::Update if f.change == Change::Flag => {
+                text.push("Firmware update available (the device names no version)")
+            }
             Slot::Update => text.push(format!("Update {}", view::clip(&f.target))),
             Slot::NextSeries => text.push(format!("Upgrade, next step {}", view::clip(&f.target))),
             Slot::Upgrade => text.push(format!("Upgrade, newest {}", view::clip(&f.target))),
@@ -315,7 +331,9 @@ pub fn component(
         },
         Status::Unknown { reason } => format!("Cannot be checked: {reason}"),
         Status::Unavailable { host, reason } => format!("{host} did not answer: {reason}"),
-        Status::NotChecked { reason } => format!("Not checked: {reason}"),
+        Status::NotChecked { reason } | Status::NoSource { reason } => {
+            format!("Not checked: {reason}")
+        }
     });
     if c.status == Status::Current {
         if let Some(at) = c.checked_at {
@@ -342,6 +360,10 @@ pub fn component(
 fn decided(what: &Decided, times: &Times) -> String {
     match what {
         Decided::Snooze { until } => format!("Snoozed until {}", times.at(*until)),
+        // a device's flag has no version: its ignore covers the flag
+        Decided::Ignore { version: Some(v) } if v.is_empty() => {
+            "Ignored: the firmware update".to_owned()
+        }
         Decided::Ignore { version: Some(v) } => format!("Ignored: {v}"),
         Decided::Ignore { version: None } => "Ignored completely".to_owned(),
         Decided::Acknowledge { .. } => "Security finding seen (🔕)".to_owned(),
@@ -488,6 +510,30 @@ pub fn status(input: &StatusInput<'_>) -> Message {
             text = text.markup("\n- ").push(format!("{}: {why}", c.id));
         }
     }
+    // no source for the newest version, by design: one line per reason
+    let mut no_source: Vec<(&str, Vec<&str>)> = Vec::new();
+    for c in &snapshot.components {
+        if let Status::NoSource { reason } = &c.status {
+            match no_source.iter_mut().find(|(r, _)| r == reason) {
+                Some((_, ids)) => ids.push(&c.id),
+                None => no_source.push((reason, vec![&c.id])),
+            }
+        }
+    }
+    if !no_source.is_empty() {
+        let n: usize = no_source.iter().map(|(_, ids)| ids.len()).sum();
+        text = text
+            .markup("\n\n")
+            .bold("Not checked")
+            .push(format!(" ({n})"));
+        for (reason, ids) in no_source {
+            let mut words = ids.iter().take(10).copied().collect::<Vec<_>>().join(", ");
+            if ids.len() > 10 {
+                words.push_str(&format!(" and {} more", ids.len() - 10));
+            }
+            text = text.markup("\n- ").push(format!("{words}: {reason}"));
+        }
+    }
     let stale: Vec<_> = snapshot
         .stacks
         .iter()
@@ -515,6 +561,21 @@ pub fn status(input: &StatusInput<'_>) -> Message {
             .iter()
             .map(|(s, since)| format!("{} since {}", s.stack, times.day(*since)))
             .collect();
+        text = text.push(names.join(", "));
+    }
+    if !snapshot.away.is_empty() {
+        text = text
+            .markup(if absent.is_empty() { "\n\n" } else { "  \n" })
+            .push("Away (kept 30 days): ");
+        let mut names: Vec<String> = snapshot
+            .away
+            .iter()
+            .take(10)
+            .map(|(id, since)| format!("{id} since {}", times.day(*since)))
+            .collect();
+        if snapshot.away.len() > 10 {
+            names.push(format!("and {} more", snapshot.away.len() - 10));
+        }
         text = text.push(names.join(", "));
     }
     let (mut snoozed, mut ignored, mut seen) = (0, 0, 0);
@@ -593,7 +654,10 @@ pub fn ignoring(names: &[&ComponentReport], what: &[Option<String>]) -> Message 
 
 pub fn resumed(names: &[&ComponentReport], lifted: usize) -> Message {
     note(match lifted {
-        0 => format!("Nothing was snoozed, ignored or muted (🔕) for {}.", ids(names)),
+        0 => format!(
+            "Nothing was snoozed, ignored or muted (🔕) for {}.",
+            ids(names)
+        ),
         n => format!("Reported again: {} ({n} lifted).", ids(names)),
     })
 }

@@ -7,6 +7,7 @@ use updates_engine::{
     check::{ComponentReport, Snapshot, Status},
     clock::Timestamp,
     store::Slot,
+    versions::Change,
 };
 
 use crate::view::{self, short_commit};
@@ -122,6 +123,7 @@ impl Values {
                         .iter()
                         .filter(|s| s.absent_since.is_some())
                         .count()
+                        + snapshot.away.len()
                 } else {
                     snapshot
                         .components
@@ -215,6 +217,8 @@ fn row(c: &ComponentReport) -> Row {
             .map(|h| short_commit(h).to_owned())
             .unwrap_or_default(),
         Slot::Rebuild => "rebuild".to_owned(),
+        // a device's flag: an update, its version unknown
+        _ if f.change == Change::Flag => "update".to_owned(),
         _ => f.target.clone(),
     });
     Row {

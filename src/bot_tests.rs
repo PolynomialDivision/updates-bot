@@ -656,3 +656,174 @@ async fn the_status_file_after_a_round() {
     }
     insta::assert_json_snapshot!("status_file", values);
 }
+
+// ── devices and operating systems (contract 3) ──────────────────────────────────────────
+
+const PROMETHEUS: &str = "http://prometheus.test:9090";
+
+const DEVICES: &str = r#"
+[prometheus]
+url = "http://prometheus.test:9090"
+
+[[observed]]
+id = "unraid"
+name = "Unraid"
+query = "unraid_version"
+latest = "unraid-releases"
+
+[[observed]]
+id = "opnsense"
+name = "OPNsense"
+query = "opnsense_version"
+latest = "github-tags:opnsense/core"
+versioning = 'regex:^(?<major>\d+)\.(?<minor>\d+)(?:\.(?<patch>\d+))?(?:_(?<build>\d+))?$'
+series = "minor"
+
+[[observed]]
+id = "unifi"
+name = "UniFi {model}"
+query = "unifi_devices"
+each = "name"
+latest = "flag:unifi_upgradable"
+
+[[observed]]
+id = "switches"
+name = "{model}"
+query = "web_switches"
+each = "switch"
+version_label = "firmware"
+latest = "none"
+notes = "The vendor publishes no machine-readable firmware list."
+"#;
+
+/// Unraid 7.3.0 (7.4.1 is out), OPNsense 26.7.10 (27.1 is out), six U6 Lite flagged and two
+/// U6 Mesh not, two switches; `without` a device missing from the answer.
+fn devices(without: &str) -> Answers {
+    const LITE: [&str; 6] = ["ap-1", "ap-2", "ap-3", "ap-4", "ap-5", "ap-6"];
+    let mut aps: Vec<(Vec<(&str, &str)>, &str)> = Vec::new();
+    let mut flags: Vec<(Vec<(&str, &str)>, &str)> = Vec::new();
+    for name in LITE.iter().chain(&["ap-7", "ap-8"]) {
+        if *name == without {
+            continue;
+        }
+        let (model, version, flag) = if LITE.contains(name) {
+            ("U6 Lite", "6.7.57.15670", "1")
+        } else {
+            ("U6 Mesh", "6.7.41.15623", "0")
+        };
+        aps.push((
+            vec![("name", name), ("model", model), ("version", version)],
+            "1",
+        ));
+        flags.push((vec![("name", name)], flag));
+    }
+    let aps: Vec<(&[(&str, &str)], &str)> = aps.iter().map(|(l, v)| (l.as_slice(), *v)).collect();
+    let flags: Vec<(&[(&str, &str)], &str)> =
+        flags.iter().map(|(l, v)| (l.as_slice(), *v)).collect();
+    Answers::new()
+        .named_query(
+            PROMETHEUS,
+            "unraid_version",
+            &[(&[("version", "7.3.0")], "1")],
+        )
+        .named_query(
+            PROMETHEUS,
+            "opnsense_version",
+            &[(&[("product", "OPNsense"), ("version", "26.7.10")], "1")],
+        )
+        .named_query(PROMETHEUS, "unifi_devices", &aps)
+        .named_query(PROMETHEUS, "unifi_upgradable", &flags)
+        .named_query(
+            PROMETHEUS,
+            "web_switches",
+            &[
+                (
+                    &[
+                        ("switch", "sw-1"),
+                        ("model", "TL-SG108E"),
+                        ("firmware", "1.0.0 Build 20171214 Rel.70092"),
+                    ],
+                    "1",
+                ),
+                (
+                    &[
+                        ("switch", "sw-2"),
+                        ("model", "TL-SG108E"),
+                        ("firmware", "1.0.0 Build 20171214 Rel.70092"),
+                    ],
+                    "1",
+                ),
+            ],
+        )
+        .route(
+            Route::new(
+                Method::Get,
+                "https://releases.unraid.net/os?branch=stable&current_version=7.3.0",
+                200,
+            )
+            .header("content-type", "application/json")
+            .body(include_str!("../engine/tests/fixtures/unraid/newer.json")),
+        )
+        .github_tags("opnsense/core", &["27.1.b", "27.1", "26.7.10", "26.7.9"])
+}
+
+#[tokio::test]
+async fn devices_and_systems_go_under_by_hand() {
+    let bench = Bench::with_rules(DEVICES).await;
+    bench.answer(&devices(""));
+    bench.at(T0 + 10 * HOUR);
+    bench.round().await;
+    let rendered = bench.rendered().await;
+    assert_eq!(rendered.len(), 1);
+    insta::assert_snapshot!("first_inventory_by_hand", rendered[0]);
+    insta::assert_snapshot!(
+        "a_flagged_device",
+        bench.command(ALICE, "!updates host/unifi/ap-1").await
+    );
+
+    // ap-8 is missing from the next answer: away
+    bench.answer(&devices("ap-8"));
+    bench.at(T0 + 16 * HOUR);
+    bench.round().await;
+    insta::assert_snapshot!(
+        "status_with_devices",
+        bench.command(ALICE, "!updates status").await
+    );
+}
+
+#[tokio::test]
+async fn a_device_name_with_blanks_works_in_every_command() {
+    let bench = Bench::with_rules(DEVICES).await;
+    bench.answer(&devices(""));
+    bench.at(T0 + 10 * HOUR);
+    bench.round().await;
+    let one = bench.command(ALICE, "!updates UniFi U6 Lite").await;
+    assert!(
+        one.contains("\"UniFi U6 Lite\" means 6 components"),
+        "{one}"
+    );
+
+    let snoozed = bench
+        .command(ADMIN, "!updates snooze UniFi U6 Lite 4w")
+        .await;
+    assert!(snoozed.contains("host/unifi/ap-1"), "{snoozed}");
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(!now.contains("UniFi U6 Lite"), "{now}");
+    let resumed = bench.command(ADMIN, "!updates resume UniFi U6 Lite").await;
+    assert!(resumed.contains("(6 lifted)"), "{resumed}");
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(now.contains("UniFi U6 Lite 6.7.57.15670 ×6"), "{now}");
+
+    // the flag has no version: ignoring it covers the flag
+    bench.command(ADMIN, "!updates ignore UniFi U6 Lite").await;
+    let ignored = bench.command(ALICE, "!updates ignored").await;
+    assert!(
+        ignored.contains("host/unifi/ap-1 · ignored: the firmware update"),
+        "{ignored}"
+    );
+    // a name with blanks and a version after it
+    let answer = bench.command(ADMIN, "!updates ignore OPNsense 27.1").await;
+    assert!(answer.contains("27.1"), "{answer}");
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(!now.contains("OPNsense"), "{now}");
+}

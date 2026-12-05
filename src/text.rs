@@ -6,6 +6,7 @@ use updates_engine::{
     check::{ComponentReport, Snapshot, Status},
     clock::rfc3339,
     store::{Decided, Offer},
+    versions::Change,
     RoundReport,
 };
 
@@ -59,7 +60,9 @@ pub fn render(report: &RoundReport) -> String {
         ("Source unavailable", |s| {
             matches!(s, Status::Unavailable { .. })
         }),
-        ("Not checked", |s| matches!(s, Status::NotChecked { .. })),
+        ("Not checked", |s| {
+            matches!(s, Status::NotChecked { .. } | Status::NoSource { .. })
+        }),
         ("Up to date", |s| matches!(s, Status::Current)),
     ];
     let width = report
@@ -91,7 +94,9 @@ pub fn render(report: &RoundReport) -> String {
                     let offers: Vec<String> = c.offers.iter().map(offer).collect();
                     let _ = write!(out, "  → {}", offers.join(" · "));
                 }
-                Status::Unknown { reason } | Status::NotChecked { reason } => {
+                Status::Unknown { reason }
+                | Status::NotChecked { reason }
+                | Status::NoSource { reason } => {
                     let _ = write!(out, "  — {reason}");
                 }
                 Status::Unavailable { host, reason } => {
@@ -161,6 +166,9 @@ fn offer(o: &Offer) -> String {
         other => other,
     };
     let mut text = format!("{what} {} ({})", short(&o.target), o.change.as_str());
+    if o.change == Change::Flag {
+        text = format!("{what} without a version (flag)");
+    }
     if let Some(commits) = o.detail.commits {
         text = format!("{what}: {commits} commit(s) on {}", o.target);
         if o.detail.diverged {

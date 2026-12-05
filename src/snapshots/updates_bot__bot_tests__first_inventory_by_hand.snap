@@ -1,0 +1,20 @@
+---
+source: src/bot_tests.rs
+expression: "rendered[0]"
+---
+msgtype: m.text
+--- body
+**Software updates** · first inventory · 3 open
+
+**By hand** (3)
+- OPNsense 26.7.10 → 27.1 · major · [notes](https://github.com/opnsense/core/releases/tag/27.1)
+- UniFi U6 Lite 6.7.57.15670 ×6 · firmware update available
+- Unraid 7.3.0 → 7.4.1 · [notes](https://docs.unraid.net/unraid-os/release-notes/7.4.1/)
+--- html
+<p><strong>Software updates</strong> · first inventory · 3 open</p>
+<p><strong>By hand</strong> (3)</p>
+<ul>
+<li>OPNsense 26.7.10 → 27.1 · major · <a href="https://github.com/opnsense/core/releases/tag/27.1">notes</a></li>
+<li>UniFi U6 Lite 6.7.57.15670 ×6 · firmware update available</li>
+<li>Unraid 7.3.0 → 7.4.1 · <a href="https://docs.unraid.net/unraid-os/release-notes/7.4.1/">notes</a></li>
+</ul>

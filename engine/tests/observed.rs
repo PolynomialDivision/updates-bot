@@ -5,7 +5,6 @@
 mod common;
 
 use common::*;
-use serde_json::{json, Value};
 use updates_engine::{
     check::Status,
     config::EngineConfig,
@@ -65,24 +64,10 @@ fn installed(config: &str, version: &str) -> String {
     config.replace("INSTALLED", version)
 }
 
-/// GitHub's tag list of `repo`: one page.
-fn tags(answers: Answers, repo: &str, names: &[&str]) -> Answers {
-    let list: Vec<Value> = names.iter().map(|n| json!({ "name": n })).collect();
-    answers.route(
-        Route::new(
-            Method::Get,
-            &format!("https://api.github.com/repos/{repo}/tags?per_page=100"),
-            200,
-        )
-        .header("content-type", "application/json")
-        .body(Value::Array(list).to_string()),
-    )
-}
-
 fn core_tags(extra: &[&str]) -> Answers {
     let mut names: Vec<&str> = extra.to_vec();
     names.extend(CORE_TAGS.lines());
-    tags(Answers::new(), "opnsense/core", &names)
+    Answers::new().github_tags("opnsense/core", &names)
 }
 
 fn unraid(installed: &str, status: u16, body: &str) -> Answers {
@@ -97,24 +82,8 @@ fn unraid(installed: &str, status: u16, body: &str) -> Answers {
     )
 }
 
-/// A named query's answer: one series per label set, each with its value.
 fn query(answers: Answers, name: &str, series: &[(&[(&str, &str)], &str)]) -> Answers {
-    let result: Vec<Value> = series
-        .iter()
-        .map(|(labels, value)| {
-            let metric: serde_json::Map<String, Value> = labels
-                .iter()
-                .map(|(k, v)| (k.to_string(), json!(v)))
-                .collect();
-            json!({"metric": metric, "value": [1_796_342_400.0, value]})
-        })
-        .collect();
-    let body = json!({"status": "success", "data": {"resultType": "vector", "result": result}});
-    answers.route(
-        Route::new(Method::Get, &format!("{PROMETHEUS}/named/{name}"), 200)
-            .header("content-type", "application/json")
-            .body(body.to_string()),
-    )
+    answers.named_query(PROMETHEUS, name, series)
 }
 
 fn failing_query(answers: Answers, name: &str, status: u16, body: &str) -> Answers {

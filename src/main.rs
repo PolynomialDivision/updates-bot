@@ -349,7 +349,8 @@ async fn handle(core: Arc<Core>, event: Event, command: Command, stop: Cancellat
         });
         return;
     }
-    let message = commands::answer(&core, &command.call, event.sender.as_str()).await;
+    let message =
+        commands::answer(&core, &command.call, &command.text, event.sender.as_str()).await;
     match message {
         Ok(None) => {}
         Ok(Some(message)) => reply(&event.room, &event.event_id, Ok(message), &key).await,

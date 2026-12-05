@@ -64,6 +64,41 @@ impl Answers {
         )
     }
 
+    /// A named query at the Prometheus proxy `base` (contract 3): one series per label set,
+    /// with its value.
+    pub fn named_query(self, base: &str, name: &str, series: &[(&[(&str, &str)], &str)]) -> Self {
+        let result: Vec<Value> = series
+            .iter()
+            .map(|(labels, value)| {
+                let metric: serde_json::Map<String, Value> = labels
+                    .iter()
+                    .map(|(k, v)| (k.to_string(), json!(v)))
+                    .collect();
+                json!({"metric": metric, "value": [1_796_342_400.0, value]})
+            })
+            .collect();
+        let body = json!({"status": "success", "data": {"resultType": "vector", "result": result}});
+        self.route(
+            Route::new(Method::Get, &format!("{base}/named/{name}"), 200)
+                .header("content-type", "application/json")
+                .body(body.to_string()),
+        )
+    }
+
+    /// GitHub's tags of `owner/name`, one page.
+    pub fn github_tags(self, repo: &str, tags: &[&str]) -> Self {
+        let list: Vec<Value> = tags.iter().map(|t| json!({ "name": t })).collect();
+        self.route(
+            Route::new(
+                Method::Get,
+                &format!("https://api.github.com/repos/{repo}/tags?per_page=100"),
+                200,
+            )
+            .header("content-type", "application/json")
+            .body(Value::Array(list).to_string()),
+        )
+    }
+
     pub fn recorded(&self) -> Recorded {
         Recorded::new(self.routes.clone())
     }

@@ -56,14 +56,21 @@ pub const COMMANDS: Commands = Commands::family(
 /// The longest snooze.
 const MAX_SNOOZE: i64 = 52 * 7 * 86_400;
 
-/// What a command is answered with. `sender`: who asked (kept with a decision).
-pub async fn answer(core: &Core, call: &Call, sender: &str) -> Result<Option<Message>> {
+/// What a command is answered with. `text`: the command as written; `sender`: who asked
+/// (kept with a decision).
+pub async fn answer(core: &Core, call: &Call, text: &str, sender: &str) -> Result<Option<Message>> {
     let now = core.now();
     let times = Times(core.zone);
     let (spec, rest) = match call {
         Call::Refused(_) => return Ok(Some(messages::note("Only an admin can do that."))),
         // `!updates <name>`: the table knows no such verb, the bot reads it as a name
-        Call::Unknown(word) => return one(core, word, now).await.map(Some),
+        // all of it: a device's name has blanks (`!updates UniFi U6 Lite`)
+        Call::Unknown(word) => {
+            let name = text
+                .split_once(char::is_whitespace)
+                .map_or(word.as_str(), |(_, name)| name.trim());
+            return one(core, name, now).await.map(Some);
+        }
         Call::Run { spec, rest, .. } => (spec.name, rest.trim()),
     };
     let message = match spec {
@@ -126,9 +133,15 @@ fn targets<'a>(
     }
 }
 
+/// `rest` as a name and its last word (`snooze UniFi U6 Lite 4w`: a device's name has blanks).
+fn name_and_last(rest: &str) -> Option<(&str, &str)> {
+    let rest = rest.trim();
+    let (name, last) = rest.rsplit_once(char::is_whitespace)?;
+    Some((name.trim_end(), last))
+}
+
 fn snooze(core: &Core, rest: &str, sender: &str, now: Timestamp, times: &Times) -> Result<Message> {
-    let words: Vec<&str> = rest.split_whitespace().collect();
-    let [name, duration] = words.as_slice() else {
+    let Some((name, duration)) = name_and_last(rest) else {
         return Ok(usage("snooze <name> <duration>, e.g. 7d or 4w"));
     };
     let Some(seconds) = parse_duration(duration)
@@ -157,13 +170,18 @@ fn snooze(core: &Core, rest: &str, sender: &str, now: Timestamp, times: &Times) 
 }
 
 fn ignore(core: &Core, rest: &str, sender: &str, now: Timestamp) -> Result<Message> {
-    let words: Vec<&str> = rest.split_whitespace().collect();
-    let (name, version) = match words.as_slice() {
-        [name] => (*name, None),
-        [name, version] => (*name, Some(*version)),
-        _ => return Ok(usage("ignore <name> [version|all]")),
-    };
     let snapshot = core.engine.snapshot(now)?;
+    let rest = rest.trim();
+    if rest.is_empty() {
+        return Ok(usage("ignore <name> [version|all]"));
+    }
+    // the whole rest when it is a name (it may have blanks), else name and version
+    let (name, version) = match name_and_last(rest) {
+        Some((name, version)) if view::find(&snapshot.components, rest).is_empty() => {
+            (name, Some(version))
+        }
+        _ => (rest, None),
+    };
     let found = match targets(&snapshot.components, name) {
         Ok(found) => found,
         Err(answer) => return Ok(*answer),
@@ -208,10 +226,10 @@ fn ignore(core: &Core, rest: &str, sender: &str, now: Timestamp) -> Result<Messa
 }
 
 fn resume(core: &Core, rest: &str, sender: &str, now: Timestamp) -> Result<Message> {
-    let words: Vec<&str> = rest.split_whitespace().collect();
-    let [name] = words.as_slice() else {
+    let name = rest.trim();
+    if name.is_empty() {
         return Ok(usage("resume <name>"));
-    };
+    }
     let snapshot = core.engine.snapshot(now)?;
     let found = match targets(&snapshot.components, name) {
         Ok(found) => found,

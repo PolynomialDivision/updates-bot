@@ -169,3 +169,14 @@ fn an_oversized_file_is_not_read() {
     let big = format!(r#"{{"schema": 1, "pad": "{}"}}"#, "x".repeat(2 << 20));
     assert!(refused(&big).starts_with("larger than"));
 }
+
+/// `host/…` are the observed components' ids (contract 3): a stack of that name is skipped.
+#[test]
+fn a_stack_named_host_is_skipped() {
+    let host = r#"{"schema": 1, "stack": "host", "release": "r", "components": []}"#;
+    let good = r#"{"schema": 1, "stack": "api", "release": "r", "components": []}"#;
+    let dir = dir_with(&[("host.json", host), ("api.json", good)]);
+    let stacks = read_dir(dir.path()).unwrap().stacks;
+    assert_eq!(stacks.len(), 1);
+    assert!(matches!(&stacks[0], StackRead::Read(s) if s.stack == "api"));
+}

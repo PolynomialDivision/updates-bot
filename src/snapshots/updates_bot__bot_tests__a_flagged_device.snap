@@ -1,0 +1,15 @@
+---
+source: src/bot_tests.rs
+expression: "bench.command(ALICE, \"!updates host/unifi/ap-1\").await"
+---
+msgtype: m.notice
+--- body
+**UniFi U6 Lite** · host/unifi/ap-1  
+Installed 6.7.57.15670  
+Firmware update available (the device names no version) · seen since 2026-12-04  
+Checked 2026-12-04 10:00
+--- html
+<p><strong>UniFi U6 Lite</strong> · host/unifi/ap-1<br />
+Installed 6.7.57.15670<br />
+Firmware update available (the device names no version) · seen since 2026-12-04<br />
+Checked 2026-12-04 10:00</p>
