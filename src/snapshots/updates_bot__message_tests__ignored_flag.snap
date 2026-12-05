@@ -1,0 +1,13 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::ignored(&snapshot, &times()))"
+---
+msgtype: m.notice
+--- body
+**Snoozed and ignored**
+- host/unifi/ap-1 · ignored: the firmware update offered at 6.7.57.15670 · by @admin:example.org on 2026-12-04
+--- html
+<p><strong>Snoozed and ignored</strong></p>
+<ul>
+<li>host/unifi/ap-1 · ignored: the firmware update offered at 6.7.57.15670 · by @admin:example.org on 2026-12-04</li>
+</ul>

@@ -1,0 +1,36 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::security(&advised, &times()))"
+---
+msgtype: m.notice
+--- body
+**Security advisories** · 2 confirmed, 2 possible
+
+**Confirmed**
+- auth/authentik 2026.8.7 · GHSA-xxxx-xxxx-xxxx, high · fixed in 2026.8.9 · [advisory](https://github.com/goauthentik/authentik/security/advisories/GHSA-xxxx-xxxx-xxxx)
+- auth/authentik 2026.8.7 · GHSA-yyyy-yyyy-yyyy, moderate · fixed in 2026.8.10, no image yet · [advisory](https://github.com/goauthentik/authentik/security/advisories/GHSA-yyyy-yyyy-yyyy)
+
+**Possible** (not confirmed: no message is sent for these)
+- auth/authentik 2026.8.7 · GHSA-qvxx-mfm6-626f, moderate · affected, and no fixed version is named · [advisory](https://github.com/example/app/security/advisories/GHSA-qvxx-mfm6-626f)
+- cloud/nextcloud_base 35.0.3-fpm · GHSA-f99w-3pm7-v4cv, severity unknown · names the package "**Deck** <b>x</b>", not this component's: [y… · [advisory](https://github.com/example/app/security/advisories/GHSA-f99w-3pm7-v4cv)
+
+**Not read or not compared**
+- cloud/nextcloud_base: not read since 2026-12-03 00:00: api.github.com: 4 requests left this hour, kept for release notes
+- misc/thing: 3 advisories not compared: "latest" is no plain version
+--- html
+<p><strong>Security advisories</strong> · 2 confirmed, 2 possible</p>
+<p><strong>Confirmed</strong></p>
+<ul>
+<li>auth/authentik 2026.8.7 · GHSA-xxxx-xxxx-xxxx, high · fixed in 2026.8.9 · <a href="https://github.com/goauthentik/authentik/security/advisories/GHSA-xxxx-xxxx-xxxx">advisory</a></li>
+<li>auth/authentik 2026.8.7 · GHSA-yyyy-yyyy-yyyy, moderate · fixed in 2026.8.10, no image yet · <a href="https://github.com/goauthentik/authentik/security/advisories/GHSA-yyyy-yyyy-yyyy">advisory</a></li>
+</ul>
+<p><strong>Possible</strong> (not confirmed: no message is sent for these)</p>
+<ul>
+<li>auth/authentik 2026.8.7 · GHSA-qvxx-mfm6-626f, moderate · affected, and no fixed version is named · <a href="https://github.com/example/app/security/advisories/GHSA-qvxx-mfm6-626f">advisory</a></li>
+<li>cloud/nextcloud_base 35.0.3-fpm · GHSA-f99w-3pm7-v4cv, severity unknown · names the package "**Deck** &lt;b&gt;x&lt;/b&gt;", not this component's: [y… · <a href="https://github.com/example/app/security/advisories/GHSA-f99w-3pm7-v4cv">advisory</a></li>
+</ul>
+<p><strong>Not read or not compared</strong></p>
+<ul>
+<li>cloud/nextcloud_base: not read since 2026-12-03 00:00: api.github.com: 4 requests left this hour, kept for release notes</li>
+<li>misc/thing: 3 advisories not compared: "latest" is no plain version</li>
+</ul>

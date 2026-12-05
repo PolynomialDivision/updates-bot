@@ -3,10 +3,11 @@
 
 use mxbot_common::clock::Zone;
 use updates_engine::{
+    advisories::{Assessed, Found},
     check::{ComponentReport, Pending, Snapshot, Status},
     store::{
-        Advisory, Decided, Decision, Detail, Finding, RoundRow, Severity, Slot, SourceState,
-        StackState,
+        Advisory, AdvisoryState, Decided, Decision, Detail, Finding, RoundRow, Severity, Slot,
+        SourceState, StackState,
     },
     versions::Change,
 };
@@ -519,4 +520,174 @@ fn short_answers() {
         shown(&messages::checked(42, 140, 0, 0, Some(3))),
     ];
     insta::assert_snapshot!("short_answers", all.join("\n\n=====\n\n"));
+}
+
+/// The house with advisories: one confirmed fix without an image yet, possible ones (one with
+/// a summary and reason that try to be markup), a list that could not be read, a version
+/// that could not be compared, an update whose notes name security fixes, and a component
+/// ignored completely whose possible advisory is left out.
+fn advised_house() -> Snapshot {
+    let mut snapshot = house();
+    let state = |repository: &str| AdvisoryState {
+        repository: Some(repository.into()),
+        read_at: Some(T0 - 2 * 3600),
+        possible: Vec::new(),
+        uncompared: None,
+        failure: None,
+        failing_since: None,
+    };
+    let possible = |id: &str, severity, ranges: &str, reason: &str| Assessed {
+        ghsa_id: id.into(),
+        url: Some(format!(
+            "https://github.com/example/app/security/advisories/{id}"
+        )),
+        summary: None,
+        severity,
+        ranges: ranges.into(),
+        found: Found::Possible {
+            reason: reason.into(),
+        },
+    };
+    for c in &mut snapshot.components {
+        match c.id.as_str() {
+            "auth/authentik" => {
+                let mut a = state("goauthentik/authentik");
+                a.possible = vec![possible(
+                    "GHSA-qvxx-mfm6-626f",
+                    Severity::Moderate,
+                    "<= 2026.8.7 → None",
+                    "affected, and no fixed version is named",
+                )];
+                c.advisories = Some(a);
+                c.findings.push(Finding {
+                    detail: Detail {
+                        advisory: Some(Advisory {
+                            severity: Severity::Moderate,
+                            url: Some(
+                                "https://github.com/goauthentik/authentik/security/advisories/GHSA-yyyy-yyyy-yyyy"
+                                    .into(),
+                            ),
+                            fixed: Some("2026.8.10".into()),
+                            installable: None,
+                            urgent: false,
+                            summary: Some("Open redirect in the flow executor".into()),
+                        }),
+                        ..Detail::default()
+                    },
+                    ..finding(40, "auth/authentik", Slot::Security, Change::Patch, "GHSA-yyyy-yyyy-yyyy")
+                });
+            }
+            "monitoring/grafana" => {
+                c.findings[0].detail.security_fixes = true;
+            }
+            "cloud/nextcloud_base" => {
+                let mut a = state("nextcloud/security-advisories");
+                a.failure = Some(
+                    "api.github.com: 4 requests left this hour, kept for release notes".into(),
+                );
+                a.failing_since = Some(T0 - DAY);
+                a.possible = vec![possible(
+                    "GHSA-f99w-3pm7-v4cv",
+                    Severity::Unknown,
+                    "< 30.0.0 → 30.0.0",
+                    "names the package \"**Deck** <b>x</b>\", not this component's: [y](https://evil.example)",
+                )];
+                c.advisories = Some(a);
+            }
+            "misc/thing" => {
+                let mut a = state("example/thing");
+                a.uncompared =
+                    Some("3 advisories not compared: \"latest\" is no plain version".into());
+                c.advisories = Some(a);
+            }
+            "etherpad/postgresql" => {
+                let mut a = state("postgres/postgres");
+                a.possible = vec![possible(
+                    "GHSA-zzzz-zzzz-zzzz",
+                    Severity::High,
+                    ">= 19 → 19.1",
+                    "the range \">= 19\" is not read: no upper bound",
+                )];
+                c.advisories = Some(a);
+            }
+            _ => {}
+        }
+    }
+    snapshot.decisions = vec![Decision {
+        id: 1,
+        component_id: "etherpad/postgresql".into(),
+        what: Decided::Ignore { version: None },
+        made_by: "@admin:example.org".into(),
+        made_at: T0,
+    }];
+    snapshot
+}
+
+#[test]
+fn advisories_in_every_text() {
+    let advised = advised_house();
+    insta::assert_snapshot!(
+        "security_full",
+        shown(&messages::security(&advised, &times()))
+    );
+    let board = Board::of(&advised, &told(&advised, &[1, 2, 3, 4, 6]), T0);
+    insta::assert_snapshot!(
+        "report_with_advisories",
+        shown(&messages::report(&board, Heading::Weekly))
+    );
+    insta::assert_snapshot!(
+        "status_with_advisories",
+        shown(&messages::status(&StatusInput {
+            snapshot: &advised,
+            next_round: T0 + 6 * 3600,
+            times: &times(),
+        }))
+    );
+    let grafana = advised
+        .components
+        .iter()
+        .find(|c| c.id == "monitoring/grafana")
+        .unwrap();
+    insta::assert_snapshot!(
+        "component_security_fixes",
+        shown(&messages::component(
+            &advised,
+            grafana,
+            &Told::default(),
+            &times(),
+            T0
+        ))
+    );
+    // nothing at all
+    let none = snapshot(vec![component("db/postgres", "postgres", "16")]);
+    insta::assert_snapshot!("security_none", shown(&messages::security(&none, &times())));
+}
+
+#[test]
+fn a_flag_ignored_at_a_version() {
+    let mut ap = component("host/unifi/ap-1", "UniFi U6 Lite", "6.7.57.15670");
+    ap.kind = "observed";
+    let mut snapshot = snapshot(vec![with(
+        ap,
+        vec![finding(
+            1,
+            "host/unifi/ap-1",
+            Slot::Update,
+            Change::Flag,
+            "6.7.57.15670",
+        )],
+    )]);
+    snapshot.decisions = vec![Decision {
+        id: 1,
+        component_id: "host/unifi/ap-1".into(),
+        what: Decided::Ignore {
+            version: Some("6.7.57.15670".into()),
+        },
+        made_by: "@admin:example.org".into(),
+        made_at: T0,
+    }];
+    insta::assert_snapshot!(
+        "ignored_flag",
+        shown(&messages::ignored(&snapshot, &times()))
+    );
 }

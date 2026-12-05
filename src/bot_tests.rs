@@ -827,3 +827,49 @@ async fn a_device_name_with_blanks_works_in_every_command() {
     let now = bench.command(ALICE, "!updates").await;
     assert!(!now.contains("OPNsense"), "{now}");
 }
+
+#[tokio::test]
+async fn a_possible_advisory_is_counted_never_sent_and_a_list_not_read_is_said() {
+    let (bench, _) = bench_with_app().await;
+    bench.at(T0 + 10 * HOUR);
+    bench.round().await;
+    // a range that is not read: possible, no finding, no message
+    bench.advisories.0.add_advisory(
+        "org/app",
+        updates_engine::testing::advisory("GHSA-pppp-pppp-pppp", Severity::Critical, "1.0", "1.1"),
+    );
+    bench.round().await;
+    bench.urgent_turn().await;
+    assert_eq!(bench.messages().await.len(), 1);
+    let now = bench.command(ALICE, "!updates").await;
+    assert!(
+        now.contains("1 possible advisory · `!updates security`"),
+        "{now}"
+    );
+    let security = bench.command(ALICE, "!updates security").await;
+    assert!(
+        security.contains(
+            "web/app 1.0 · GHSA-pppp-pppp-pppp, critical · the range \"1.0\" is not read"
+        ),
+        "{security}"
+    );
+    // the list cannot be read: said, and what was found stays
+    bench
+        .advisories
+        .0
+        .fail(Some(updates_engine::LookupError::outage(
+            "api.github.com",
+            "HTTP 403",
+        )));
+    bench.round().await;
+    let status = bench.command(ALICE, "!updates status").await;
+    assert!(
+        status.contains(
+            "not read since 2026-12-04 10:00: web/app, web/postgres: api.github.com: HTTP 403"
+        ),
+        "{status}"
+    );
+    let security = bench.command(ALICE, "!updates security").await;
+    assert!(security.contains("GHSA-pppp-pppp-pppp"), "{security}");
+    assert!(security.contains("web/app: not read since"), "{security}");
+}

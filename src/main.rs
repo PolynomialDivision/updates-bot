@@ -47,7 +47,9 @@ use mxbot_common::{
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info, warn};
 use updates_engine::{
+    advisories::GitHubAdvisories,
     clock::{Clock, Jitter, SystemClock},
+    config::EngineConfig,
     http::{Http, HttpOptions, Recorded},
     store::Store,
     Engine,
@@ -233,7 +235,12 @@ async fn run_bot(path: PathBuf) -> Result<()> {
     let store = Arc::new(Store::open(&database)?);
     let sent = sent::Sent::open(&store_dir.join("bot.sqlite")).await?;
     let core = Arc::new(Core::new(CoreParts {
-        engine: Engine::new(&engine_config, rules, http, store),
+        engine: with_advisories(
+            Engine::new(&engine_config, rules, http.clone(), store.clone()),
+            &engine_config,
+            http,
+            store,
+        ),
         sent,
         room: settings.room.clone(),
         software: updates.software.clone(),
@@ -478,6 +485,19 @@ async fn urgent_loop(core: Arc<Core>, alive: Alive) {
     }
 }
 
+/// GitHub's repository advisories, unless `[advisories] enabled = false`.
+fn with_advisories(engine: Engine, config: &EngineConfig, http: Http, store: Arc<Store>) -> Engine {
+    if !config.advisories.enabled {
+        return engine;
+    }
+    engine.with_advisories(Arc::new(GitHubAdvisories::new(
+        http,
+        store,
+        config.check.github_token.clone(),
+        config.advisories.clone(),
+    )))
+}
+
 // ── --once ───────────────────────────────────────────────────────────────────────────────
 
 async fn once(args: Args) -> Result<ExitCode> {
@@ -504,7 +524,12 @@ async fn once(args: Args) -> Result<ExitCode> {
     };
     let state = args.state.as_deref().expect("checked by Args::parse");
     let store = Arc::new(Store::open(state)?);
-    let engine = Engine::new(&engine_config, rules, http.clone(), store);
+    let engine = with_advisories(
+        Engine::new(&engine_config, rules, http.clone(), store.clone()),
+        &engine_config,
+        http.clone(),
+        store,
+    );
 
     let cancel = CancellationToken::new();
     tokio::spawn(stop_on_signal(cancel.clone()));

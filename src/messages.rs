@@ -7,9 +7,10 @@ use mxbot_common::{
     format::{Message, Text},
 };
 use updates_engine::{
+    advisories::{Assessed, Found},
     check::{ComponentReport, Snapshot, Status},
     clock::Timestamp,
-    store::{Decided, Slot},
+    store::{AdvisoryState, Decided, Finding, Slot},
     versions::Change,
 };
 
@@ -107,6 +108,30 @@ fn report_text(board: &Board, heading: Heading) -> Text {
             "`!updates ignored`",
         ));
     }
+    // possible advisories are counted, never listed in a report (U4b)
+    if board.possible > 0 {
+        footer.push((
+            format!(
+                "{} possible {} · ",
+                board.possible,
+                if board.possible == 1 {
+                    "advisory"
+                } else {
+                    "advisories"
+                }
+            ),
+            "`!updates security`",
+        ));
+    }
+    if board.advisories_unread > 0 {
+        footer.push((
+            format!(
+                "advisories of {} not read · ",
+                plural(board.advisories_unread, "component")
+            ),
+            "`!updates status`",
+        ));
+    }
     for (n, (words, command)) in footer.into_iter().enumerate() {
         text = text.markup(if n == 0 { "\n\n" } else { "  \n" });
         text = text.push(words).markup(command);
@@ -131,6 +156,15 @@ fn shares(board: &Board, heading: Heading) -> [usize; SECTIONS.len()] {
         left -= more;
     }
     shown
+}
+
+/// `1 component`, `2 components`.
+fn plural(n: usize, word: &str) -> String {
+    if n == 1 {
+        format!("1 {word}")
+    } else {
+        format!("{n} {word}s")
+    }
 }
 
 fn commits(commits: Option<u64>, diverged: bool) -> String {
@@ -173,6 +207,9 @@ fn item(mut text: Text, line: &Line, mark_new: bool) -> Text {
             text = text.push(format!(" · {id}, {}", advisory.severity.as_str()));
         }
         _ => text = text.push(format!(" → {}", line.target)),
+    }
+    if line.security_fixes && line.slot != Slot::Security {
+        text = text.push(" · security fixes");
     }
     if matches!(line.slot, Slot::NextSeries | Slot::Upgrade) {
         text = text.push(if line.change == Change::Major {
@@ -296,6 +333,9 @@ pub fn component(
         };
         if matches!(f.slot, Slot::NextSeries | Slot::Upgrade) && f.change == Change::Major {
             text = text.push(" (major)");
+        }
+        if f.detail.security_fixes && f.slot != Slot::Security {
+            text = text.push(" · security fixes");
         }
         text = text.push(format!(" · seen since {}", times.day(f.first_seen)));
         let link = match &f.detail.advisory {
@@ -540,6 +580,7 @@ pub fn status(input: &StatusInput<'_>) -> Message {
             text = text.markup("\n- ").push(format!("{words}: {reason}"));
         }
     }
+    text = advisories_status(text, snapshot, times);
     let stale: Vec<_> = snapshot
         .stacks
         .iter()
@@ -632,6 +673,173 @@ pub fn ignored(snapshot: &Snapshot, times: &Times) -> Message {
         }
         words.push_str(&format!(" · by {} on {}", d.made_by, times.day(d.made_at)));
         text = text.markup("\n- ").push(words);
+    }
+    Message::markdown(text).notice()
+}
+
+/// The status's advisories: how many repositories, when read, and what could not be read:
+/// "not read" is said, never taken for "none" (U4b).
+fn advisories_status(mut text: Text, snapshot: &Snapshot, times: &Times) -> Text {
+    let states: Vec<(&ComponentReport, &AdvisoryState)> = snapshot
+        .components
+        .iter()
+        .filter_map(|c| c.advisories.as_ref().map(|a| (c, a)))
+        .collect();
+    if states.is_empty() {
+        return text;
+    }
+    let mut repositories: Vec<&str> = states
+        .iter()
+        .filter_map(|(_, a)| a.repository.as_deref())
+        .collect();
+    repositories.sort_unstable();
+    repositories.dedup();
+    let oldest = states.iter().filter_map(|(_, a)| a.read_at).min();
+    let mut words = format!(
+        "{} of {}",
+        plural(states.len(), "component"),
+        plural(repositories.len(), "repository").replace("repositorys", "repositories")
+    );
+    if let Some(oldest) = oldest {
+        words.push_str(&format!(", oldest list read {}", times.at(oldest)));
+    }
+    text = text
+        .markup("\n\n")
+        .bold("Advisories")
+        .markup("  \n")
+        .push(words);
+    // not read: one line per reason
+    let mut unread: Vec<(&str, Vec<&str>, Timestamp)> = Vec::new();
+    for (c, a) in &states {
+        if let (Some(reason), Some(since)) = (&a.failure, a.failing_since) {
+            match unread.iter_mut().find(|(r, _, _)| r == reason) {
+                Some((_, ids, first)) => {
+                    ids.push(&c.id);
+                    *first = (*first).min(since);
+                }
+                None => unread.push((reason, vec![&c.id], since)),
+            }
+        }
+    }
+    for (reason, ids, since) in unread {
+        let mut names = ids.iter().take(10).copied().collect::<Vec<_>>().join(", ");
+        if ids.len() > 10 {
+            names.push_str(&format!(" and {} more", ids.len() - 10));
+        }
+        text = text.markup("\n- ").push(format!(
+            "not read since {}: {names}: {reason}",
+            times.at(since)
+        ));
+    }
+    text
+}
+
+/// `!updates security`: every security finding, and every advisory that only might concern
+/// a component, with why it is not confirmed. Components ignored completely are left out.
+pub fn security(snapshot: &Snapshot, times: &Times) -> Message {
+    let shown: Vec<&ComponentReport> = snapshot
+        .components
+        .iter()
+        .filter(|c| !view::ignored_completely(snapshot, &c.id))
+        .collect();
+    let confirmed: Vec<(&ComponentReport, &Finding)> = shown
+        .iter()
+        .flat_map(|c| {
+            c.findings
+                .iter()
+                .filter(|f| f.slot == Slot::Security)
+                .map(move |f| (*c, f))
+        })
+        .collect();
+    let possible: Vec<(&ComponentReport, &Assessed)> = shown
+        .iter()
+        .flat_map(|c| {
+            c.advisories
+                .iter()
+                .flat_map(|a| &a.possible)
+                .map(move |p| (*c, p))
+        })
+        .collect();
+    let mut text = Text::new().markup("**Security advisories**");
+    if confirmed.is_empty() && possible.is_empty() {
+        text = text.push(" · none open");
+    } else {
+        text = text.push(format!(
+            " · {} confirmed, {} possible",
+            confirmed.len(),
+            possible.len()
+        ));
+    }
+    if !confirmed.is_empty() {
+        text = text.markup("\n\n").bold("Confirmed");
+        for (c, f) in &confirmed {
+            text = text.markup("\n- ").push(format!(
+                "{} {} · {}",
+                c.id,
+                view::clip(&c.installed),
+                f.target
+            ));
+            if let Some(a) = &f.detail.advisory {
+                text = text.push(format!(", {}", a.severity.as_str()));
+                text = text.push(match (&a.installable, &a.fixed) {
+                    (Some(tag), _) => format!(" · fixed in {}", view::clip(tag)),
+                    (None, Some(fixed)) => format!(" · fixed in {fixed}, no image yet"),
+                    (None, None) => " · no fix yet".to_owned(),
+                });
+                if let Some(url) = a.url.as_ref().filter(|u| view::is_link(u)) {
+                    text = text.push(" · ").link("advisory", url);
+                }
+            }
+        }
+    }
+    const MAX_POSSIBLE: usize = 40;
+    if !possible.is_empty() {
+        text = text
+            .markup("\n\n")
+            .bold("Possible")
+            .push(" (not confirmed: no message is sent for these)");
+        for (c, p) in possible.iter().take(MAX_POSSIBLE) {
+            text = text.markup("\n- ").push(format!(
+                "{} {} · {}, {} · {}",
+                c.id,
+                view::clip(&c.installed),
+                p.ghsa_id,
+                p.severity.as_str(),
+                match &p.found {
+                    Found::Possible { reason } => view::clip(reason),
+                    Found::Confirmed { .. } => String::new(),
+                }
+            ));
+            if let Some(url) = p.url.as_ref().filter(|u| view::is_link(u)) {
+                text = text.push(" · ").link("advisory", url);
+            }
+        }
+        if possible.len() > MAX_POSSIBLE {
+            text = text
+                .markup("\n\n")
+                .push(format!("and {} more", possible.len() - MAX_POSSIBLE));
+        }
+    }
+    let notes: Vec<String> = shown
+        .iter()
+        .filter_map(|c| {
+            let a = c.advisories.as_ref()?;
+            match (&a.failure, &a.uncompared) {
+                (Some(reason), _) => Some(format!(
+                    "{}: not read since {}: {reason}",
+                    c.id,
+                    a.failing_since.map_or_else(String::new, |t| times.at(t))
+                )),
+                (None, Some(why)) => Some(format!("{}: {why}", c.id)),
+                (None, None) => None,
+            }
+        })
+        .collect();
+    if !notes.is_empty() {
+        text = text.markup("\n\n").bold("Not read or not compared");
+        for note in notes {
+            text = text.markup("\n- ").push(note);
+        }
     }
     Message::markdown(text).notice()
 }

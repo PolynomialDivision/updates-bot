@@ -64,6 +64,8 @@ pub struct Line {
     /// Shown in no report before.
     pub new: bool,
     pub urgent: bool,
+    /// The release notes have a security heading (a rule's `security_notes`): no advisory.
+    pub security_fixes: bool,
 }
 
 /// What is open, for a report or `!updates`.
@@ -75,6 +77,10 @@ pub struct Board {
     /// Components that could not be checked (unknown, a source down, the round ended first;
     /// not those a rule turns off).
     pub unchecked: usize,
+    /// Advisories that might concern a component, not confirmed (`!updates security`).
+    pub possible: usize,
+    /// Components whose advisories could not be read last time.
+    pub advisories_unread: usize,
 }
 
 impl Board {
@@ -86,6 +92,12 @@ impl Board {
         for component in &snapshot.components {
             if is_unchecked(component) {
                 board.unchecked += 1;
+            }
+            if !ignored_completely(snapshot, &component.id) {
+                if let Some(state) = &component.advisories {
+                    board.possible += state.possible.len();
+                    board.advisories_unread += usize::from(state.failure.is_some());
+                }
             }
             let (mut shown, hidden): (Vec<&Finding>, Vec<&Finding>) = component
                 .findings
@@ -138,6 +150,7 @@ impl Board {
                 }
                 entry.new |= line.new;
                 entry.urgent |= line.urgent;
+                entry.security_fixes |= line.security_fixes;
                 entry.first_seen = entry.first_seen.min(line.first_seen);
             }
         }
@@ -241,6 +254,7 @@ impl Line {
             first_seen: finding.first_seen,
             new: !told.has(finding),
             urgent: finding.is_urgent(),
+            security_fixes: finding.detail.security_fixes,
         }
     }
 }
@@ -253,6 +267,17 @@ pub fn is_unchecked(component: &ComponentReport) -> bool {
         Status::NotChecked { reason } => reason != "disabled by a rule",
         Status::Current | Status::Behind | Status::NoSource { .. } => false,
     }
+}
+
+/// `ignore <name> all`: nothing of the component is reported, its advisories neither.
+pub fn ignored_completely(snapshot: &Snapshot, id: &str) -> bool {
+    snapshot.decisions.iter().any(|d| {
+        d.component_id == id
+            && matches!(
+                d.what,
+                updates_engine::store::Decided::Ignore { version: None }
+            )
+    })
 }
 
 /// A device or operating system (contract 3).

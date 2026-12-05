@@ -1,6 +1,6 @@
 //! The status file's values (U3a's labelled gauges): components per state, open findings per
-//! level, the oldest finding's age, the last complete round, each source, stale stacks, and
-//! a row per component for the dashboard's table. No digests, URLs or free text as labels.
+//! level, the oldest finding's age, the last complete round, each source, stale stacks,
+//! components whose advisories were not read, possible advisories, and a row per component for the dashboard's table. No digests, URLs or free text as labels.
 
 use mxbot_common::status::{self, Gauge, LabelledGauge};
 use updates_engine::{
@@ -23,6 +23,8 @@ pub struct Metrics {
     oldest: Gauge,
     last_complete: Gauge,
     stale: Gauge,
+    advisories_unread: Gauge,
+    possible: Gauge,
 }
 
 /// Open findings per level, in this order.
@@ -48,6 +50,8 @@ impl Metrics {
             oldest: status::gauge("oldest_open_finding_age_seconds"),
             last_complete: status::gauge("last_complete_round_timestamp_seconds"),
             stale: status::gauge("stale_stacks"),
+            advisories_unread: status::gauge("advisories_unread_components"),
+            possible: status::gauge("possible_advisories"),
         }
     }
 
@@ -86,6 +90,8 @@ impl Metrics {
             self.last_complete.set(at as f64);
         }
         self.stale.set(values.stale as f64);
+        self.advisories_unread.set(values.advisories_unread as f64);
+        self.possible.set(values.possible as f64);
     }
 }
 
@@ -100,6 +106,10 @@ pub struct Values {
     /// host, reachable, checks failing because of it
     pub sources: Vec<(String, bool, usize)>,
     pub stale: usize,
+    /// Components whose advisories could not be read: "not read", never "none" (U4b).
+    pub advisories_unread: usize,
+    /// Advisories that might concern a component, not confirmed.
+    pub possible: usize,
     pub rows: Vec<Row>,
 }
 
@@ -176,6 +186,18 @@ impl Values {
             last_complete: snapshot.last_complete.and_then(|r| r.finished_at),
             sources,
             stale: snapshot.stacks.iter().filter(|s| s.stale.is_some()).count(),
+            advisories_unread: snapshot
+                .components
+                .iter()
+                .filter(|c| c.advisories.as_ref().is_some_and(|a| a.failure.is_some()))
+                .count(),
+            possible: snapshot
+                .components
+                .iter()
+                .filter(|c| !view::ignored_completely(snapshot, &c.id))
+                .filter_map(|c| c.advisories.as_ref())
+                .map(|a| a.possible.len())
+                .sum(),
             rows: snapshot.components.iter().map(row).collect(),
         }
     }

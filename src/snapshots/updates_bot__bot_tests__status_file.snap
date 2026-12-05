@@ -23,6 +23,14 @@ expression: values
     {
       "name": "stale_stacks",
       "value": 0.0
+    },
+    {
+      "name": "advisories_unread_components",
+      "value": 0.0
+    },
+    {
+      "name": "possible_advisories",
+      "value": 0.0
     }
   ],
   "labelled_gauges": [

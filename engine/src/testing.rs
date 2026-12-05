@@ -389,7 +389,8 @@ impl crate::check::Advisories for ListedAdvisories {
             };
             let list = crate::advisories::AdvisoryList {
                 repository: "example/app".into(),
-                fetched_at: 0,
+                // the bot's tests' T0 (2026-12-04): a time that reads as one
+                fetched_at: 1_796_342_400,
                 advisories,
             };
             Ok(crate::advisories::advised(

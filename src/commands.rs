@@ -28,6 +28,11 @@ pub const COMMANDS: Commands = Commands::family(
     &[
         Spec::new("", "", "what is open, in full; with a name: one component").usage("[name]"),
         Spec::new("status", "", "rounds, sources, what could not be checked"),
+        Spec::new(
+            "security",
+            "",
+            "security advisories: confirmed, and those that only might concern us",
+        ),
         Spec::new("ignored", "", "what is snoozed or ignored"),
         Spec::new("check", "", "a round now (one at a time)")
             .usage("[name]")
@@ -88,6 +93,7 @@ pub async fn answer(core: &Core, call: &Call, text: &str, sender: &str) -> Resul
                 times: &times,
             })
         }
+        "security" => messages::security(&core.engine.snapshot(now)?, &times),
         "ignored" => {
             core.learn_acknowledgements(now).await;
             messages::ignored(&core.engine.snapshot(now)?, &times)

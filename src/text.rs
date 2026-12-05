@@ -3,9 +3,10 @@
 use std::fmt::Write as _;
 
 use updates_engine::{
+    advisories::Found,
     check::{ComponentReport, Snapshot, Status},
     clock::rfc3339,
-    store::{Decided, Offer},
+    store::{Decided, Offer, Slot},
     versions::Change,
     RoundReport,
 };
@@ -128,6 +129,7 @@ pub fn render(report: &RoundReport) -> String {
             }
         }
     }
+    advisories(&mut out, report, width);
     if !report.outages.is_empty() {
         let _ = writeln!(out, "\nOutages");
         for o in &report.outages {
@@ -169,6 +171,9 @@ fn offer(o: &Offer) -> String {
     if o.change == Change::Flag {
         text = format!("{what} without a version (flag)");
     }
+    if o.detail.security_fixes {
+        text.push_str(", security fixes");
+    }
     if let Some(commits) = o.detail.commits {
         text = format!("{what}: {commits} commit(s) on {}", o.target);
         if o.detail.diverged {
@@ -176,6 +181,68 @@ fn offer(o: &Offer) -> String {
         }
     }
     text
+}
+
+/// Every advisory compared, confirmed or possible, and the components whose advisories were
+/// not read or not compared.
+fn advisories(out: &mut String, report: &RoundReport, width: usize) {
+    let mut lines = Vec::new();
+    for c in &report.components {
+        for o in c.offers.iter().filter(|o| o.slot == Slot::Security) {
+            let Some(a) = &o.detail.advisory else {
+                continue;
+            };
+            lines.push(format!(
+                "  {:<width$}  confirmed {} {}, fixed in {}, {}{}{}",
+                c.id,
+                o.target,
+                a.severity.as_str(),
+                a.fixed.as_deref().unwrap_or("-"),
+                match &a.installable {
+                    Some(tag) => format!("installable {tag}"),
+                    None => "no image yet".to_owned(),
+                },
+                if a.urgent { ", urgent" } else { "" },
+                a.url
+                    .as_deref()
+                    .map(|u| format!(" {u}"))
+                    .unwrap_or_default()
+            ));
+        }
+        let Some(state) = &c.advisories else {
+            continue;
+        };
+        for p in &state.possible {
+            let reason = match &p.found {
+                Found::Possible { reason } => reason.as_str(),
+                Found::Confirmed { .. } => "",
+            };
+            lines.push(format!(
+                "  {:<width$}  possible {} {}: {reason} [{}]{}",
+                c.id,
+                p.ghsa_id,
+                p.severity.as_str(),
+                p.ranges,
+                p.url
+                    .as_deref()
+                    .map(|u| format!(" {u}"))
+                    .unwrap_or_default()
+            ));
+        }
+        if let Some(why) = &state.uncompared {
+            lines.push(format!("  {:<width$}  not compared: {why}", c.id));
+        }
+        if let Some(failure) = &state.failure {
+            lines.push(format!("  {:<width$}  not read: {failure}", c.id));
+        }
+    }
+    if lines.is_empty() {
+        return;
+    }
+    let _ = writeln!(out, "\nAdvisories");
+    for line in lines {
+        let _ = writeln!(out, "{line}");
+    }
 }
 
 /// A commit or digest shortened for a line.

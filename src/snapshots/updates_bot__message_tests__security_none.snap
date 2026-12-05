@@ -1,0 +1,9 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::security(&none, &times()))"
+---
+msgtype: m.notice
+--- body
+**Security advisories** · none open
+--- html
+<p><strong>Security advisories</strong> · none open</p>

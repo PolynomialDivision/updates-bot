@@ -1,0 +1,15 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::component(&advised, grafana, &Told::default(), &times(), T0))"
+---
+msgtype: m.notice
+--- body
+**grafana** · monitoring/grafana  
+Installed 13.3.2 (sha256:0123456789ab)  
+Update 13.3.4 · security fixes · seen since 2026-12-01 · [notes](https://github.com/example/app/releases/tag/13.3.4) · new  
+Checked 2026-12-04 00:00 · [source](https://github.com/example/app)
+--- html
+<p><strong>grafana</strong> · monitoring/grafana<br />
+Installed 13.3.2 (sha256:0123456789ab)<br />
+Update 13.3.4 · security fixes · seen since 2026-12-01 · <a href="https://github.com/example/app/releases/tag/13.3.4">notes</a> · new<br />
+Checked 2026-12-04 00:00 · <a href="https://github.com/example/app">source</a></p>

@@ -1,0 +1,32 @@
+---
+source: src/message_tests.rs
+expression: "shown(&messages::status(&StatusInput\n{ snapshot: &advised, next_round: T0 + 6 * 3600, times: &times(), }))"
+---
+msgtype: m.notice
+--- body
+**Status**  
+Last round 2026-12-04 00:00 · next about 2026-12-04 06:00  
+13 components: 10 update, 1 upgrade, 1 security, 1 unknown
+
+**Could not be checked** (1)
+- misc/thing: the tag "latest" is no version
+
+**Advisories**  
+4 components of 4 repositories, oldest list read 2026-12-03 22:00
+- not read since 2026-12-03 00:00: cloud/nextcloud_base: api.github.com: 4 requests left this hour, kept for release notes
+
+0 snoozed, 1 ignored, 0 seen · `!updates ignored`
+--- html
+<p><strong>Status</strong><br />
+Last round 2026-12-04 00:00 · next about 2026-12-04 06:00<br />
+13 components: 10 update, 1 upgrade, 1 security, 1 unknown</p>
+<p><strong>Could not be checked</strong> (1)</p>
+<ul>
+<li>misc/thing: the tag "latest" is no version</li>
+</ul>
+<p><strong>Advisories</strong><br />
+4 components of 4 repositories, oldest list read 2026-12-03 22:00</p>
+<ul>
+<li>not read since 2026-12-03 00:00: cloud/nextcloud_base: api.github.com: 4 requests left this hour, kept for release notes</li>
+</ul>
+<p>0 snoozed, 1 ignored, 0 seen · <code>!updates ignored</code></p>
