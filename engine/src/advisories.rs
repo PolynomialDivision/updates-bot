@@ -185,10 +185,13 @@ pub enum Found {
     Confirmed { fixed: String },
     /// It might be: why it is not confirmed.
     Possible { reason: String },
+    /// Not compared: the answer depends on a number the installed version lacks (a tag
+    /// `9`). Counted into one note per component (U4c), never listed one by one.
+    Inexact,
 }
 
-/// Every advisory in force against the installed version. Confirmed first, then possible;
-/// each in the list's order (GitHub's: newest first).
+/// Every advisory in force against the installed version. Confirmed first, then possible,
+/// then those not compared; each in the list's order (GitHub's: newest first).
 pub fn assess(
     advisories: &[RepoAdvisory],
     packages: &Packages,
@@ -196,6 +199,7 @@ pub fn assess(
 ) -> Vec<Assessed> {
     let mut confirmed = Vec::new();
     let mut possible = Vec::new();
+    let mut inexact = Vec::new();
     for advisory in advisories.iter().filter(|a| a.in_force()) {
         let Some(found) = assess_one(advisory, packages, installed) else {
             continue;
@@ -211,9 +215,11 @@ pub fn assess(
         match assessed.found {
             Found::Confirmed { .. } => confirmed.push(assessed),
             Found::Possible { .. } => possible.push(assessed),
+            Found::Inexact => inexact.push(assessed),
         }
     }
     confirmed.extend(possible);
+    confirmed.extend(inexact);
     confirmed
 }
 
@@ -274,6 +280,7 @@ fn assess_one(
             }),
             Judged::NotAffected => None,
             Judged::Unsure(reason) => Some(Found::Possible { reason }),
+            Judged::Inexact => Some(Found::Inexact),
         };
     }
     // another product of a repository of many: not this component
@@ -302,6 +309,7 @@ fn assess_one(
     by_name.into_iter().find_map(|(name, entries)| {
         let why = match judge(&entries, installed) {
             Judged::NotAffected => return None,
+            Judged::Inexact => return Some(Found::Inexact),
             Judged::Affected(_) => "in its range".to_owned(),
             Judged::Unsure(reason) => reason,
         };
@@ -315,44 +323,66 @@ enum Judged {
     Affected(Option<AppVersion>),
     NotAffected,
     Unsure(String),
+    /// It depends on a number the installed version lacks.
+    Inexact,
 }
 
 fn judge(entries: &[&Vulnerability], installed: &AppVersion) -> Judged {
     let mut readings = Vec::new();
     // entries not read, but which the version is past: they can only add "not affected"
     let mut cleared = Vec::new();
+    // an entry not read whose answer depends on a number the version lacks (a tag `9`)
+    let mut inexact = false;
     for v in entries {
         let range = v.vulnerable_version_range.as_deref().unwrap_or("");
         match ranges::read(range, v.patched_versions.as_deref()) {
             Reading::Read(branches) => readings.push(branches),
             Reading::Ambiguous(why) => {
-                if past(range, v.patched_versions.as_deref(), installed) {
-                    cleared.push(range.trim());
-                    continue;
+                match past(range, v.patched_versions.as_deref(), installed) {
+                    Some(true) => cleared.push(range.trim()),
+                    None => inexact = true,
+                    Some(false) => {
+                        return Judged::Unsure(format!(
+                            "the range {:?} is not read: {why}",
+                            range.trim()
+                        ))
+                    }
                 }
-                return Judged::Unsure(format!("the range {:?} is not read: {why}", range.trim()));
             }
         }
+    }
+    if inexact {
+        return Judged::Inexact;
     }
     if readings.is_empty() {
         return Judged::NotAffected;
     }
     let ranges = match Ranges::of(&readings) {
         Ok(ranges) => ranges,
-        Err(_)
-            if entries.iter().all(|v| {
-                past(
-                    v.vulnerable_version_range.as_deref().unwrap_or(""),
-                    v.patched_versions.as_deref(),
-                    installed,
-                )
-            }) =>
-        {
-            return Judged::NotAffected
+        Err(why) => {
+            let each: Vec<Option<bool>> = entries
+                .iter()
+                .map(|v| {
+                    past(
+                        v.vulnerable_version_range.as_deref().unwrap_or(""),
+                        v.patched_versions.as_deref(),
+                        installed,
+                    )
+                })
+                .collect();
+            return if each.iter().all(|p| *p == Some(true)) {
+                Judged::NotAffected
+            } else if each.iter().all(|p| *p != Some(false)) {
+                Judged::Inexact
+            } else {
+                Judged::Unsure(format!("the ranges do not fit together: {why}"))
+            };
         }
-        Err(why) => return Judged::Unsure(format!("the ranges do not fit together: {why}")),
     };
     let verdict = ranges.verdict(installed);
+    if verdict == Verdict::Inexact {
+        return Judged::Inexact;
+    }
     if !cleared.is_empty() && verdict != Verdict::NotAffected {
         // the entries left out may have named this version's branch: no verdict without them
         return Judged::Unsure(format!(
@@ -364,6 +394,7 @@ fn judge(entries: &[&Vulnerability], installed: &AppVersion) -> Judged {
         Verdict::Affected { fixed } => Judged::Affected(fixed),
         Verdict::NotAffected => Judged::NotAffected,
         Verdict::Unclear(why) => Judged::Unsure(why),
+        Verdict::Inexact => Judged::Inexact,
     }
 }
 
@@ -371,18 +402,22 @@ fn judge(entries: &[&Vulnerability], installed: &AppVersion) -> Judged {
 /// version it writes ([`Ceiling`]), or when its range read without the fixed versions does
 /// (`<= v3.1.0` with patched "None"), or (U4c) when it is past every version the texts write,
 /// words and all ([`Ceiling::loose`]). Ruled out here, an entry can only make the advisory
-/// nothing or keep it possible: never confirmed (see [`judge`]).
-fn past(range: &str, patched: Option<&str>, installed: &AppVersion) -> bool {
+/// nothing or keep it possible: never confirmed (see [`judge`]). `None`: that depends on a
+/// number the installed version lacks.
+fn past(range: &str, patched: Option<&str>, installed: &AppVersion) -> Option<bool> {
     if Ceiling::of(range, patched).is_some_and(|c| c.clears(installed)) {
-        return true;
+        return Some(true);
     }
     let read = match ranges::read(range, None) {
-        Reading::Read(branches) => {
-            Ranges::of(&[branches]).is_ok_and(|r| r.verdict(installed) == Verdict::NotAffected)
-        }
-        Reading::Ambiguous(_) => false,
+        Reading::Read(branches) => Ranges::of(&[branches]).ok().map(|r| r.verdict(installed)),
+        Reading::Ambiguous(_) => None,
     };
-    read || Ceiling::loose(range, patched).is_some_and(|c| c.decides(installed) == Some(true))
+    let loose = Ceiling::loose(range, patched).map(|c| c.decides(installed));
+    match (read, loose) {
+        (Some(Verdict::NotAffected), _) | (_, Some(Some(true))) => Some(true),
+        (_, Some(None)) | (Some(Verdict::Inexact), None) => None,
+        _ => Some(false),
+    }
 }
 
 /// The first offered target whose version is at or past `fixed`: what can be installed to
@@ -592,13 +627,17 @@ pub fn advised(
             security: Vec::new(),
             possible: Vec::new(),
             uncompared: (count > 0).then(|| {
-                format!("{count} advisories not compared: {installed_tag:?} is no plain version")
+                format!(
+                    "{} not compared: {installed_tag:?} is no plain version",
+                    advisories(count)
+                )
             }),
         };
     };
     let packages = Packages::of(repo, &query.rule.advisory_packages);
     let mut security = Vec::new();
     let mut possible = Vec::new();
+    let mut inexact = 0;
     for assessed in assess(&list.advisories, &packages, &installed) {
         match &assessed.found {
             Found::Confirmed { fixed } => {
@@ -623,14 +662,31 @@ pub fn advised(
                 });
             }
             Found::Possible { .. } => possible.push(assessed),
+            Found::Inexact => inexact += 1,
         }
     }
+    // a tag such as `9` (valkey, 2026-12-05): one note instead of a line per advisory
+    let uncompared = (inexact > 0).then(|| {
+        format!(
+            "{} not compared: {installed_tag:?} is no exact version",
+            advisories(inexact)
+        )
+    });
     Advised::Checked {
         repository: list.repository.clone(),
         fetched_at: list.fetched_at,
         security,
         possible,
-        uncompared: None,
+        uncompared,
+    }
+}
+
+/// `1 advisory`, `2 advisories`.
+fn advisories(n: usize) -> String {
+    if n == 1 {
+        "1 advisory".into()
+    } else {
+        format!("{n} advisories")
     }
 }
 
@@ -804,6 +860,75 @@ advisories = "vendor/firmware"
         let mut withdrawn = advisory(&[("app", "< 1.2.0", "1.2.0")]);
         withdrawn.withdrawn_at = Some("2026-12-01T00:00:00Z".into());
         assert!(assess(&[withdrawn], &own(), &AppVersion::parse("1.0").unwrap()).is_empty());
+    }
+
+    /// A tag such as `9` (valkey): advisories whose answer depends on the missing numbers are
+    /// one note for the component, not a possible line each (U4c).
+    #[test]
+    fn a_tag_less_exact_than_the_ranges_is_one_note() {
+        let short = advisory(&[("app", "<= 9.1.1, <= 8.1.9", "9.1.2, 8.1.10")]);
+        assert_eq!(found(&short, &own(), "9"), Some(Found::Inexact));
+        assert_eq!(found(&short, &own(), "10"), None);
+        // another package of the repository, a text with words: the same
+        let server = advisory(&[("app-server", "<= 9.2.0-rc2, <= 9.1.3", "9.2.0, 9.1.4")]);
+        assert_eq!(found(&server, &own(), "9"), Some(Found::Inexact));
+        // where the missing numbers do not matter, as before
+        let old = advisory(&[("app", "7.2.10 and below", "7.2.11 and above")]);
+        assert_eq!(found(&old, &own(), "9"), None);
+        let below = advisory(&[("app", "< 10.0.0", "10.0.0")]);
+        assert_eq!(
+            found(&below, &own(), "9"),
+            Some(Found::Confirmed {
+                fixed: "10.0.0".into()
+            })
+        );
+        // affected whatever 9.x it is, without a fix: a possible line as before
+        let open = advisory(&[("app", ">= 8.0.0", "")]);
+        assert!(matches!(
+            found(&open, &own(), "9"),
+            Some(Found::Possible { .. })
+        ));
+
+        let (_, rules) = crate::config::EngineConfig::from_toml("").unwrap();
+        let component = Component {
+            id: "s/valkey".into(),
+            stack: "s".into(),
+            what: Deployed::Image {
+                name: "example/app".into(),
+                tag: "9".into(),
+                digest: None,
+                runs: true,
+            },
+        };
+        let rule = rules.resolve(component.rule_name());
+        let query = AdvisoryQuery {
+            component: &component,
+            rule: &rule,
+            offers: &[],
+            source: None,
+        };
+        let list = AdvisoryList {
+            repository: "o/app".into(),
+            fetched_at: 0,
+            advisories: vec![short, server, old, open],
+        };
+        let repo = GitHubRepo {
+            owner: "o".into(),
+            name: "app".into(),
+        };
+        let Advised::Checked {
+            possible,
+            uncompared,
+            ..
+        } = advised(&query, &list, &repo, Severity::High)
+        else {
+            panic!("not checked");
+        };
+        assert_eq!(possible.len(), 1);
+        assert_eq!(
+            uncompared.as_deref(),
+            Some("2 advisories not compared: \"9\" is no exact version")
+        );
     }
 
     #[test]

@@ -422,7 +422,8 @@ pub struct AdvisoryState {
     /// Advisories that might concern the installed version, and why they are not confirmed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub possible: Vec<crate::advisories::Assessed>,
-    /// Not compared at all, and why (an installed version that is no plain version).
+    /// Not compared at all, and why (an installed version that is no plain version, or one
+    /// less exact than the advisories' ranges need: a tag `9`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uncompared: Option<String>,
     /// The last attempt to read them failed: the security findings stay as they were.

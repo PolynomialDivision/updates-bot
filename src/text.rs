@@ -215,7 +215,7 @@ fn advisories(out: &mut String, report: &RoundReport, width: usize) {
         for p in &state.possible {
             let reason = match &p.found {
                 Found::Possible { reason } => reason.as_str(),
-                Found::Confirmed { .. } => "",
+                Found::Confirmed { .. } | Found::Inexact => "",
             };
             lines.push(format!(
                 "  {:<width$}  possible {} {}: {reason} [{}]{}",

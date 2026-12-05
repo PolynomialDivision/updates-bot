@@ -40,7 +40,8 @@
 //! "affected".
 //!
 //! An installed version may be shorter than a bound (`12.4`, a series pointer, against
-//! `12.4.2`): a comparison that depends on the missing part is undecided, never guessed.
+//! `12.4.2`): a comparison that depends on the missing part is undecided, never guessed
+//! ([`Verdict::Inexact`]).
 
 use std::{cmp::Ordering, fmt};
 
@@ -691,6 +692,9 @@ pub enum Verdict {
     NotAffected,
     /// Neither inside a branch nor clearly outside: why.
     Unclear(String),
+    /// The version lacks a number the answer depends on (a tag `9` against `<= 9.1.1`):
+    /// not compared (U4c: one note per component, not a line per advisory).
+    Inexact,
 }
 
 impl Ranges {
@@ -785,9 +789,7 @@ impl Ranges {
             }
         }
         if undecided {
-            return Verdict::Unclear(format!(
-                "{version} lacks a number the advisory's bounds need"
-            ));
+            return Verdict::Inexact;
         }
         // in a branch's series, outside it: at or after its fix, or before its written lower
         // bound
@@ -825,13 +827,13 @@ impl Ranges {
             if !past_end || at_or_after(version, fixed) {
                 continue;
             }
-            return Verdict::Unclear(match version.cmp_installed(fixed) {
-                Some(_) => format!(
+            return match version.cmp_installed(fixed) {
+                Some(_) => Verdict::Unclear(format!(
                     "between the range's end {} and its fix {fixed}",
                     upper.version
-                ),
-                None => format!("{version} lacks a number the advisory's bounds need"),
-            });
+                )),
+                None => Verdict::Inexact,
+            };
         }
         if self.inferred {
             Verdict::Unclear("in none of the branches the advisory names".into())
@@ -1029,10 +1031,7 @@ mod tests {
             Verdict::NotAffected
         );
         // a version too short to say, unless every version it may be is past the fix
-        assert!(matches!(
-            verdict("<= 2.7.5", "3.0.1", "3"),
-            Verdict::Unclear(why) if why.contains("lacks a number")
-        ));
+        assert_eq!(verdict("<= 2.7.5", "3.0.1", "3"), Verdict::Inexact);
         assert_eq!(verdict("<= 2.7.5", "3.0.0", "3"), Verdict::NotAffected);
     }
 
@@ -1107,10 +1106,7 @@ mod tests {
 
     #[test]
     fn a_short_installed_version_is_not_guessed() {
-        assert!(matches!(
-            verdict("< 12.4.2", "12.4.2", "12.4"),
-            Verdict::Unclear(_)
-        ));
+        assert_eq!(verdict("< 12.4.2", "12.4.2", "12.4"), Verdict::Inexact);
         assert_eq!(
             verdict("< 10.11.10", "10.11.10", "12.4"),
             Verdict::NotAffected

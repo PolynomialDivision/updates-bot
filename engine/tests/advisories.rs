@@ -208,6 +208,7 @@ fn says(advisories: &[RepoAdvisory], packages: &Packages, version: &str, ghsa: &
     {
         Some(Found::Confirmed { fixed }) => format!("confirmed {fixed}"),
         Some(Found::Possible { reason }) => format!("possible: {reason}"),
+        Some(Found::Inexact) => "not compared".into(),
         None => "nothing".into(),
     }
 }
@@ -582,6 +583,7 @@ fn outcome(advisory: &RepoAdvisory, packages: &Packages, version: &AppVersion) -
     {
         Some(Found::Confirmed { fixed }) => format!("C{fixed}"),
         Some(Found::Possible { .. }) => "P".into(),
+        Some(Found::Inexact) => "U".into(),
         None => "-".into(),
     }
 }
@@ -593,7 +595,8 @@ fn outcome(advisory: &RepoAdvisory, packages: &Packages, version: &AppVersion) -
 fn every_advisory_on_the_versions_around_it() {
     let mut all = String::from(
         "# Every advisory of the six sources on the versions around what it writes: C<fixed>\n\
-         # confirmed, P possible, - nothing. Advisories that never mean the component are left out.\n\n",
+         # confirmed, P possible, - nothing. Advisories that never mean the component are left out.\n\
+         # U: not compared, the version lacks a number the answer depends on (U4c).\n\n",
     );
     let mut confirmed = String::from(
         "# The confirmed verdicts of verdicts.txt as before U4c: written once, never rewritten.\n\n",

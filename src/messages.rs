@@ -807,7 +807,7 @@ pub fn security(snapshot: &Snapshot, times: &Times) -> Message {
                 p.severity.as_str(),
                 match &p.found {
                     Found::Possible { reason } => view::clip(reason),
-                    Found::Confirmed { .. } => String::new(),
+                    Found::Confirmed { .. } | Found::Inexact => String::new(),
                 }
             ));
             if let Some(url) = p.url.as_ref().filter(|u| view::is_link(u)) {
