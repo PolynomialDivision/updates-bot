@@ -715,7 +715,7 @@ distinct pairs: 429, read: 348, ambiguous: 81
 ">= 28.0.0, >= 29.0.0" | "28.0.9, 29.0.5"   (security-advisories x1)
     => 2 branches: >= 28.0.0 < 28.0.9 (fixed 28.0.9); >= 29.0.0 < 29.0.5 (fixed 29.0.5)
 ">= 28.0.0, >= 29.0.0, >= 30.0.0" | "28.0.10, 29.0.7, 30.0.0"   (security-advisories x2)
-    => AMBIGUOUS: fixed in 30.0.0, which is not above the lower bound 30.0.0; not affected above 30.0.0 and from 30.0.0
+    => AMBIGUOUS: fixed in 30.0.0, which is not above the lower bound 30.0.0
 ">= 28.0.0, >= 29.0.0, >= 30.0.0" | "28.0.11, 29.0.8, 30.0.1"   (security-advisories x2)
     => 3 branches: >= 28.0.0 < 28.0.11 (fixed 28.0.11); >= 29.0.0 < 29.0.8 (fixed 29.0.8); >= 30.0.0 < 30.0.1 (fixed 30.0.1)
 ">= 28.0.0, >= 29.0.0, >= 30.0.0" | "28.0.12, 29.0.9, 30.0.2"   (security-advisories x5)

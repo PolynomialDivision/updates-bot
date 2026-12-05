@@ -451,10 +451,24 @@ impl Ceiling {
             return None;
         }
         let highest = |list: Vec<AppVersion>| list.into_iter().max_by(|a, b| a.cmp_written(b));
-        Some(Ceiling {
+        let ceiling = Ceiling {
             range: highest(in_range).unwrap_or_else(|| AppVersion(vec![0])),
             fixed: highest(fixed)?,
-        })
+        };
+        // a lower bound the highest fix is not above (`>= 30.0.0` fixed in 30.0.0, Nextcloud,
+        // 2026-12-05): the entry contradicts itself, and nothing past it is known to be fixed
+        let lower_bounds = range
+            .split(',')
+            .map(str::trim)
+            .filter(|clause| clause.starts_with(['>', '≥']))
+            .filter_map(versions_in)
+            .flatten();
+        if let Some(lower) = highest(lower_bounds.collect()) {
+            if !ceiling.fixed.cmp_written(&lower).is_gt() {
+                return None;
+            }
+        }
+        Some(ceiling)
     }
 
     /// Whether `version` is past everything the entry writes.
@@ -1005,6 +1019,14 @@ mod tests {
 
     #[test]
     fn past_everything_an_unread_entry_writes() {
+        // a lower bound that its fix is not above says nothing past it
+        assert_eq!(
+            Ceiling::of(
+                ">= 28.0.0, >= 29.0.0, >= 30.0.0",
+                Some("28.0.10, 29.0.7, 30.0.0")
+            ),
+            None
+        );
         let clears = |range: &str, patched: &str, version: &str| {
             Ceiling::of(range, Some(patched)).is_some_and(|c| c.clears(&v(version)))
         };
