@@ -36,7 +36,3 @@ insta = { version = "1", features = ["json"] }
 mxbot-common = { git = "https://github.com/PolynomialDivision/mxbot-common", features = ["testing"] }
 tempfile = "3"
 wiremock = "0.6"
-
-# No panic = "abort" (unlike most bots, as radar-bot): the engine checks each component in a
-# task of its own, so a panic over data from outside costs that component, not the round. The
-# bot's loops still end the process on a panic (mxbot_common::supervise).
