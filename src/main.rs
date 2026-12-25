@@ -157,7 +157,8 @@ fn main() -> ExitCode {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("{}: {e:#}", args.config.display());
-                ExitCode::FAILURE
+                // EX_CONFIG, so that a deployment tells a refused config from any other failure
+                ExitCode::from(78)
             }
         };
     }
