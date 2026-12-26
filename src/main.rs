@@ -211,7 +211,8 @@ fn check_config(path: &std::path::Path) -> Result<()> {
 // ── the bot ──────────────────────────────────────────────────────────────────────────────
 
 async fn run_bot(path: PathBuf) -> Result<()> {
-    mxbot_common::logging::init("updates_bot");
+    // the bot and its engine (a crate of its own in this workspace) at info
+    mxbot_common::logging::init_crates(&["updates_bot", "updates_engine"]);
     let config = Config::load(&path)?;
     let (engine_config, rules) = config.engine()?;
     let settings = config.bot()?;
