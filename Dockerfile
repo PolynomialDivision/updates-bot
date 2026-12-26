@@ -69,5 +69,4 @@ COPY --from=builder /updates-bot /usr/local/bin/updates-bot
 VOLUME /app/store
 VOLUME /app/config
 WORKDIR /app
-ENV RUST_LOG=info
 CMD ["updates-bot", "/app/config/config.toml"]
